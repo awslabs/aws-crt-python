@@ -14,12 +14,13 @@ from test import NativeResourceTest
 import ssl
 import os
 import json
+from collections import deque
 from io import BytesIO
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 from awscrt import io
 from awscrt.io import ClientBootstrap, ClientTlsContext, DefaultHostResolver, EventLoopGroup, TlsContextOptions, TlsCipherPref
 from awscrt.http import HttpHeaders, HttpRequest, HttpVersion, Http2Setting, Http2SettingID
-from awscrt.aio.http import AIOHttpClientConnection, AIOHttp2ClientConnection
+from awscrt.aio.http import AIOHttpClientConnection, AIOHttp2ClientConnection, AIOHttpClientStream
 import threading
 
 
@@ -972,6 +973,51 @@ class AIOHttp2RemoteEndStreamTest(AsyncMockServerTestBase):
     def test_h2_remote_end_stream_ordering(self):
         """Test callback ordering with early server response"""
         asyncio.run(self._test_h2_remote_end_stream_ordering())
+
+
+class AIOStreamCancelledReaderTest(unittest.TestCase):
+    """Callbacks from the C thread must tolerate futures cancelled by their awaiting task."""
+
+    def _new_stream(self, loop):
+        # Build the stream without native resources; only the callback state is needed
+        stream = AIOHttpClientStream.__new__(AIOHttpClientStream)
+        stream._loop = loop
+        stream._status_code = 200
+        stream._deque_lock = threading.Lock()
+        stream._chunk_futures = deque()
+        stream._received_chunks = deque()
+        stream._completion_future = concurrent.futures.Future()
+        stream._remote_completion_future = concurrent.futures.Future()
+        return stream
+
+    async def _cancel_pending(self, coro):
+        task = asyncio.ensure_future(coro)
+        await asyncio.sleep(0)  # let the task park its future
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+
+    async def _test_body_after_cancelled_reader(self):
+        stream = self._new_stream(asyncio.get_running_loop())
+        await self._cancel_pending(stream.get_next_response_chunk())
+
+        stream._on_body(b"chunk")  # must not raise InvalidStateError
+
+        # The chunk is not lost: the next reader gets it
+        self.assertEqual(b"chunk", await stream.get_next_response_chunk())
+
+    def test_body_after_cancelled_reader(self):
+        asyncio.run(self._test_body_after_cancelled_reader())
+
+    async def _test_complete_after_cancelled_waiters(self):
+        stream = self._new_stream(asyncio.get_running_loop())
+        await self._cancel_pending(stream.get_next_response_chunk())
+        await self._cancel_pending(stream.wait_for_completion())
+
+        stream._on_complete(0)  # must not raise InvalidStateError
+
+    def test_complete_after_cancelled_waiters(self):
+        asyncio.run(self._test_complete_after_cancelled_waiters())
 
 
 if __name__ == '__main__':
