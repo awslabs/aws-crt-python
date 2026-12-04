@@ -59,6 +59,7 @@ class TestRequestHandler(SimpleHTTPRequestHandler):
         incoming_body_bytes = self.rfile.read(content_length)
         self.server.put_requests[self.path] = incoming_body_bytes
         self.send_response(200, 'OK')
+        self.send_header('Content-Length', '0')
         self.end_headers()
 
 
