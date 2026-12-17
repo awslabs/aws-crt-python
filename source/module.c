@@ -154,7 +154,7 @@ PyObject *aws_py_init_logging(PyObject *self, PyObject *args) {
     const char *file_path = NULL;
     Py_ssize_t file_path_len = 0;
 
-    if (!PyArg_ParseTuple(args, "bs#", &log_level, &file_path, &file_path_len)) {
+    if (!PyArg_ParseTuple(args, "is#", &log_level, &file_path, &file_path_len)) {
         PyErr_SetNone(PyExc_ValueError);
         return NULL;
     }
@@ -202,7 +202,7 @@ PyObject *aws_py_set_log_level(PyObject *self, PyObject *args) {
     }
 
     int log_level = 0;
-    if (!PyArg_ParseTuple(args, "b", &log_level)) {
+    if (!PyArg_ParseTuple(args, "i", &log_level)) {
         PyErr_SetNone(PyExc_ValueError);
         return NULL;
     }
