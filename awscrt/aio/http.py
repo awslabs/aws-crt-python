@@ -379,8 +379,13 @@ class AIOHttpClientStreamUnified(HttpClientStreamBase):
     def _on_body(self, chunk: bytes) -> None:
         """Process body chunk - called from C thread."""
         with self._deque_lock:
-            if self._chunk_futures:
+            while self._chunk_futures:
                 future = self._chunk_futures.popleft()
+                # Skip readers that were cancelled (e.g. the awaiting task was cancelled).
+                # set_running_or_notify_cancel() returns False for a cancelled future and
+                # prevents a concurrent cancel() from succeeding afterwards.
+                if future.set_running_or_notify_cancel():
+                    break
             else:
                 self._received_chunks.append(chunk)
                 return
@@ -401,14 +406,18 @@ class AIOHttpClientStreamUnified(HttpClientStreamBase):
 
         # Set results outside lock (Future is thread-safe)
         for future in pending_futures:
-            future.set_result(b"")
+            # Skip readers that were cancelled while waiting
+            if future.set_running_or_notify_cancel():
+                future.set_result(b"")
 
     def _on_complete(self, error_code: int) -> None:
         """Set the completion status of the stream."""
-        if error_code == 0:
-            self._completion_future.set_result(self._status_code)
-        else:
-            self._completion_future.set_exception(awscrt.exceptions.from_code(error_code))
+        # The future may have been cancelled if a wait_for_completion() caller was cancelled
+        if self._completion_future.set_running_or_notify_cancel():
+            if error_code == 0:
+                self._completion_future.set_result(self._status_code)
+            else:
+                self._completion_future.set_exception(awscrt.exceptions.from_code(error_code))
 
         self._resolve_pending_chunk_futures()
 
