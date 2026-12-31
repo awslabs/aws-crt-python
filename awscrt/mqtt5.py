@@ -5,7 +5,7 @@ MQTT5
 
 # Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 # SPDX-License-Identifier: Apache-2.0.
-from typing import Any, Callable, Optional, Union
+from typing import Any, Callable, Optional, TYPE_CHECKING, Union, cast
 import _awscrt
 from concurrent.futures import Future
 from enum import IntEnum
@@ -16,6 +16,10 @@ from dataclasses import dataclass
 from collections.abc import Sequence
 from inspect import signature
 from awscrt.aws_iot_metrics import AWSIoTMetrics, _create_metrics_mqtt5
+
+
+if TYPE_CHECKING:
+    from awscrt.mqtt import Connection as Mqtt3Connection, QoS as Mqtt3QoS
 
 
 class QoS(IntEnum):
@@ -42,7 +46,7 @@ class QoS(IntEnum):
     Note that this client does not currently support QoS 2 as of (August 2022)
     """
 
-    def to_mqtt3(self):
+    def to_mqtt3(self) -> 'Mqtt3QoS':
         from awscrt.mqtt import QoS as Mqtt3QoS
         """Convert a Mqtt5 QoS to Mqtt3
 
@@ -807,8 +811,8 @@ class UserProperty:
         value (str): Property value
     """
 
-    name: str = None
-    value: str = None
+    name: Optional[str] = None
+    value: Optional[str] = None
 
 
 def _init_user_properties(user_properties_tuples):
@@ -878,10 +882,10 @@ class TopicAliasingOptions:
         inbound_behavior (InboundTopicAliasBehaviorType):  Controls whether or not the client allows the broker to use topic aliasing when sending publishes.  Even if inbound topic aliasing is enabled, it is up to the server to choose whether or not to use it.  If left undefined, then inbound topic aliasing is disabled.
         inbound_cache_max_size (int):  If inbound topic aliasing is enabled, this will control the size of the inbound alias cache.  If inbound aliases are enabled and this is zero or undefined, then a sensible default will be used (25).  If inbound aliases are disabled, this setting has no effect.  Behaviorally, this value overrides anything present in the topic_alias_maximum field of the CONNECT packet options.
     """
-    outbound_behavior: OutboundTopicAliasBehaviorType = None
-    outbound_cache_max_size: int = None
-    inbound_behavior: InboundTopicAliasBehaviorType = None
-    inbound_cache_max_size: int = None
+    outbound_behavior: Optional[OutboundTopicAliasBehaviorType] = None
+    outbound_cache_max_size: Optional[int] = None
+    inbound_behavior: Optional[InboundTopicAliasBehaviorType] = None
+    inbound_cache_max_size: Optional[int] = None
 
 
 @dataclass
@@ -913,19 +917,19 @@ class NegotiatedSettings:
         rejoined_session (bool): Whether the client has rejoined an existing session.
         client_id (str): The final client id in use by the newly-established connection.  This will be the configured client id if one was given in the configuration, otherwise, if no client id was specified, this will be the client id assigned by the server.  Reconnection attempts will always use the auto-assigned client id, allowing for auto-assigned session resumption.
     """
-    maximum_qos: QoS = None
-    session_expiry_interval_sec: int = None
-    receive_maximum_from_server: int = None
-    maximum_packet_size_to_server: int = None
-    topic_alias_maximum_to_server: int = None
-    topic_alias_maximum_to_client: int = None
-    server_keep_alive_sec: int = None
-    retain_available: bool = None
-    wildcard_subscriptions_available: bool = None
-    subscription_identifiers_available: bool = None
-    shared_subscriptions_available: bool = None
-    rejoined_session: bool = None
-    client_id: str = None
+    maximum_qos: Optional[QoS] = None
+    session_expiry_interval_sec: Optional[int] = None
+    receive_maximum_from_server: Optional[int] = None
+    maximum_packet_size_to_server: Optional[int] = None
+    topic_alias_maximum_to_server: Optional[int] = None
+    topic_alias_maximum_to_client: Optional[int] = None
+    server_keep_alive_sec: Optional[int] = None
+    retain_available: Optional[bool] = None
+    wildcard_subscriptions_available: Optional[bool] = None
+    subscription_identifiers_available: Optional[bool] = None
+    shared_subscriptions_available: Optional[bool] = None
+    rejoined_session: Optional[bool] = None
+    client_id: Optional[str] = None
 
 
 @dataclass
@@ -952,30 +956,30 @@ class ConnackPacket:
         response_information (str): A value that can be used in the creation of a response topic associated with this connection. MQTT5-based request/response is outside the purview of the MQTT5 spec and this client.
         server_reference (str): Property indicating an alternate server that the client may temporarily or permanently attempt to connect to instead of the configured endpoint.  Will only be set if the reason code indicates another server may be used (ServerMoved, UseAnotherServer).
     """
-    session_present: bool = None
-    reason_code: ConnectReasonCode = None
-    session_expiry_interval_sec: int = None
-    receive_maximum: int = None
-    maximum_qos: QoS = None
-    retain_available: bool = None
-    maximum_packet_size: int = None
-    assigned_client_identifier: str = None
-    topic_alias_maximum: int = None
-    reason_string: str = None
-    user_properties: 'Sequence[UserProperty]' = None
-    wildcard_subscriptions_available: bool = None
-    subscription_identifiers_available: bool = None
-    shared_subscription_available: bool = None
-    server_keep_alive_sec: int = None
-    response_information: str = None
-    server_reference: str = None
+    session_present: Optional[bool] = None
+    reason_code: Optional[ConnectReasonCode] = None
+    session_expiry_interval_sec: Optional[int] = None
+    receive_maximum: Optional[int] = None
+    maximum_qos: Optional[QoS] = None
+    retain_available: Optional[bool] = None
+    maximum_packet_size: Optional[int] = None
+    assigned_client_identifier: Optional[str] = None
+    topic_alias_maximum: Optional[int] = None
+    reason_string: Optional[str] = None
+    user_properties: 'Optional[Sequence[UserProperty]]' = None
+    wildcard_subscriptions_available: Optional[bool] = None
+    subscription_identifiers_available: Optional[bool] = None
+    shared_subscription_available: Optional[bool] = None
+    server_keep_alive_sec: Optional[int] = None
+    response_information: Optional[str] = None
+    server_reference: Optional[str] = None
 
     @property
-    def server_keep_alive(self):
+    def server_keep_alive(self) -> Optional[int]:
         return self.server_keep_alive_sec
 
     @server_keep_alive.setter
-    def server_keep_alive(self, value):
+    def server_keep_alive(self, value: Optional[int]) -> None:
         self.server_keep_alive_sec = value
 
 
@@ -992,10 +996,10 @@ class DisconnectPacket:
 
     """
     reason_code: DisconnectReasonCode = DisconnectReasonCode.NORMAL_DISCONNECTION
-    session_expiry_interval_sec: int = None
-    reason_string: str = None
-    user_properties: 'Sequence[UserProperty]' = None
-    server_reference: str = None
+    session_expiry_interval_sec: Optional[int] = None
+    reason_string: Optional[str] = None
+    user_properties: 'Optional[Sequence[UserProperty]]' = None
+    server_reference: Optional[str] = None
 
 
 @dataclass
@@ -1013,7 +1017,7 @@ class Subscription:
     qos: QoS = QoS.AT_MOST_ONCE
     no_local: bool = False
     retain_as_published: bool = False
-    retain_handling_type: RetainHandlingType or RetainAndHandlingType = RetainHandlingType.SEND_ON_SUBSCRIBE
+    retain_handling_type: Union[RetainHandlingType, RetainAndHandlingType] = RetainHandlingType.SEND_ON_SUBSCRIBE
 
 
 @dataclass
@@ -1026,8 +1030,8 @@ class SubscribePacket:
         user_properties (Sequence[UserProperty]): The list of MQTT5 user properties included with the packet.
     """
     subscriptions: 'Sequence[Subscription]'
-    subscription_identifier: int = None
-    user_properties: 'Sequence[UserProperty]' = None
+    subscription_identifier: Optional[int] = None
+    user_properties: 'Optional[Sequence[UserProperty]]' = None
 
 
 @dataclass
@@ -1039,9 +1043,9 @@ class SubackPacket:
         user_properties (Sequence[UserProperty]): List of MQTT5 user properties included with the packet.
         reason_codes (Sequence[SubackReasonCode]): List of reason codes indicating the result of each individual subscription entry in the associated SUBSCRIBE packet.
     """
-    reason_string: str = None
-    user_properties: 'Sequence[UserProperty]' = None
-    reason_codes: 'Sequence[SubackReasonCode]' = None
+    reason_string: Optional[str] = None
+    user_properties: 'Optional[Sequence[UserProperty]]' = None
+    reason_codes: 'Optional[Sequence[SubackReasonCode]]' = None
 
 
 @dataclass
@@ -1053,7 +1057,7 @@ class UnsubscribePacket:
         user_properties (Sequence[UserProperty]): List of MQTT5 user properties included with the packet.
     """
     topic_filters: 'Sequence[str]'
-    user_properties: 'Sequence[UserProperty]' = None
+    user_properties: 'Optional[Sequence[UserProperty]]' = None
 
 
 @dataclass
@@ -1066,9 +1070,9 @@ class UnsubackPacket:
         reason_codes (Sequence[UnsubackReasonCode]): A list of reason codes indicating the result of unsubscribing from each individual topic filter entry in the associated UNSUBSCRIBE packet.
 
     """
-    reason_string: str = None
-    user_properties: 'Sequence[UserProperty]' = None
-    reason_codes: 'Sequence[UnsubackReasonCode]' = None
+    reason_string: Optional[str] = None
+    user_properties: 'Optional[Sequence[UserProperty]]' = None
+    reason_codes: 'Optional[Sequence[UnsubackReasonCode]]' = None
 
 
 @dataclass
@@ -1094,16 +1098,16 @@ class PublishPacket:
     qos: QoS = QoS.AT_MOST_ONCE
     retain: bool = False
     topic: str = ""
-    payload_format_indicator: PayloadFormatIndicator = None
-    message_expiry_interval_sec: int = None
-    topic_alias: int = None
-    response_topic: str = None
+    payload_format_indicator: Optional[PayloadFormatIndicator] = None
+    message_expiry_interval_sec: Optional[int] = None
+    topic_alias: Optional[int] = None
+    response_topic: Optional[str] = None
     correlation_data_bytes: 'Optional[Union[bytes, str]]' = None  # binary data if correlation data exists on the packet
     # Deprecated.  Incoming publishes: a string if correlation data exists on the packet and is convertible to utf-8
     correlation_data: 'Optional[Union[bytes, str]]' = None
-    subscription_identifiers: 'Sequence[int]' = None  # ignore attempts to set but provide in received packets
-    content_type: str = None
-    user_properties: 'Sequence[UserProperty]' = None
+    subscription_identifiers: 'Optional[Sequence[int]]' = None  # ignore attempts to set but provide in received packets
+    content_type: Optional[str] = None
+    user_properties: 'Optional[Sequence[UserProperty]]' = None
 
 
 @dataclass
@@ -1115,9 +1119,9 @@ class PubackPacket:
         reason_string (str): Additional diagnostic information about the result of the PUBLISH attempt.
         user_properties (Sequence[UserProperty]): List of MQTT5 user properties included with the packet.
     """
-    reason_code: PubackReasonCode = None
-    reason_string: str = None
-    user_properties: 'Sequence[UserProperty]' = None
+    reason_code: Optional[PubackReasonCode] = None
+    reason_string: Optional[str] = None
+    user_properties: 'Optional[Sequence[UserProperty]]' = None
 
 
 @dataclass
@@ -1139,18 +1143,18 @@ class ConnectPacket:
         user_properties (Sequence[UserProperty]): List of MQTT5 user properties included with the packet.
 
     """
-    keep_alive_interval_sec: int = None
-    client_id: str = None
-    username: str = None
-    password: str = None
-    session_expiry_interval_sec: int = None
-    request_response_information: bool = None
-    request_problem_information: bool = None
-    receive_maximum: int = None
-    maximum_packet_size: int = None
-    will_delay_interval_sec: int = None
-    will: PublishPacket = None
-    user_properties: 'Sequence[UserProperty]' = None
+    keep_alive_interval_sec: Optional[int] = None
+    client_id: Optional[str] = None
+    username: Optional[str] = None
+    password: Optional[str] = None
+    session_expiry_interval_sec: Optional[int] = None
+    request_response_information: Optional[bool] = None
+    request_problem_information: Optional[bool] = None
+    receive_maximum: Optional[int] = None
+    maximum_packet_size: Optional[int] = None
+    will_delay_interval_sec: Optional[int] = None
+    will: Optional[PublishPacket] = None
+    user_properties: 'Optional[Sequence[UserProperty]]' = None
 
 
 class WebsocketHandshakeTransformArgs:
@@ -1186,12 +1190,12 @@ class WebsocketHandshakeTransformArgs:
         http_request (awscrt.http.HttpRequest): HTTP request for this handshake.
     """
 
-    def __init__(self, client, http_request, done_future):
+    def __init__(self, client: 'Client', http_request: HttpRequest, done_future: 'Future[None]') -> None:
         self.client = client
         self.http_request = http_request
         self._done_future = done_future
 
-    def set_done(self, exception=None):
+    def set_done(self, exception: Optional[BaseException] = None) -> None:
         """
         Mark the transformation complete.
         If exception is passed in, the handshake is canceled.
@@ -1209,7 +1213,7 @@ class PublishAcknowledgementControlHandle:
     Pass to Client.invoke_publish_acknowledgement() to send the publish acknowledgement to the broker.
     """
 
-    def __init__(self, control_id: int):
+    def __init__(self, control_id: int) -> None:
         self._control_id = control_id
 
 
@@ -1232,8 +1236,8 @@ class PublishReceivedData:
 
             For QoS 0 messages, this field is None.
     """
-    publish_packet: PublishPacket = None
-    acquire_publish_acknowledgement_control: Callable = None
+    publish_packet: Optional[PublishPacket] = None
+    acquire_publish_acknowledgement_control: Optional[Callable[[], PublishAcknowledgementControlHandle]] = None
 
 
 @dataclass
@@ -1274,8 +1278,8 @@ class LifecycleConnectSuccessData:
         connack_packet (ConnackPacket): Data model of an `MQTT5 CONNACK <https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901074>`_ packet.
         negotiated_settings: (NegotiatedSettings): Mqtt behavior settings that have been dynamically negotiated as part of the CONNECT/CONNACK exchange.
     """
-    connack_packet: ConnackPacket = None
-    negotiated_settings: NegotiatedSettings = None
+    connack_packet: Optional[ConnackPacket] = None
+    negotiated_settings: Optional[NegotiatedSettings] = None
 
 
 @dataclass
@@ -1286,8 +1290,8 @@ class LifecycleConnectFailureData:
         connack_packet (ConnackPacket):  Data model of an `MQTT5 CONNACK <https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901074>`_ packet.
         error_code (int): (:class:`awscrt.exceptions.AwsCrtError`): Exception which caused connection failure.
     """
-    connack_packet: ConnackPacket = None
-    exception: Exception = None
+    connack_packet: Optional[ConnackPacket] = None
+    exception: Optional[Exception] = None
 
 
 @dataclass
@@ -1298,8 +1302,8 @@ class LifecycleDisconnectData:
         disconnect_packet (DisconnectPacket): Data model of an `MQTT5 DISCONNECT <https://docs.oasis-open.org/mqtt/mqtt/v5.0/os/mqtt-v5.0-os.html#_Toc3901205>`_ packet.
         error_code (int): (:class:`awscrt.exceptions.AwsCrtError`): Exception which caused disconnection.
     """
-    disconnect_packet: DisconnectPacket = None
-    exception: Exception = None
+    disconnect_packet: Optional[DisconnectPacket] = None
+    exception: Optional[Exception] = None
 
 
 @dataclass
@@ -1309,7 +1313,7 @@ class PublishCompletionData:
     Args:
         puback (PubackPacket): On a successful completion of a QoS1 publish a PubackPacket will be included.
     """
-    puback: PubackPacket = None  # This will be None on a QoS0
+    puback: Optional[PubackPacket] = None  # This will be None on a QoS0
 
 
 @dataclass
@@ -1347,30 +1351,30 @@ class ClientOptions:
 
     """
     host_name: str
-    port: int = None
-    bootstrap: ClientBootstrap = None
-    socket_options: SocketOptions = None
-    tls_ctx: ClientTlsContext = None
-    http_proxy_options: HttpProxyOptions = None
-    websocket_handshake_transform: Callable[[WebsocketHandshakeTransformArgs], None] = None
-    connect_options: ConnectPacket = None
-    session_behavior: ClientSessionBehaviorType = None
-    extended_validation_and_flow_control_options: ExtendedValidationAndFlowControlOptions = None
-    offline_queue_behavior: ClientOperationQueueBehaviorType = None
-    retry_jitter_mode: ExponentialBackoffJitterMode = None
-    min_reconnect_delay_ms: int = None
-    max_reconnect_delay_ms: int = None
-    min_connected_time_to_reset_reconnect_delay_ms: int = None
-    ping_timeout_ms: int = None
-    connack_timeout_ms: int = None
-    ack_timeout_sec: int = None
-    topic_aliasing_options: TopicAliasingOptions = None
-    on_publish_callback_fn: Callable[[PublishReceivedData], None] = None
-    on_lifecycle_event_stopped_fn: Callable[[LifecycleStoppedData], None] = None
-    on_lifecycle_event_attempting_connect_fn: Callable[[LifecycleAttemptingConnectData], None] = None
-    on_lifecycle_event_connection_success_fn: Callable[[LifecycleConnectSuccessData], None] = None
-    on_lifecycle_event_connection_failure_fn: Callable[[LifecycleConnectFailureData], None] = None
-    on_lifecycle_event_disconnection_fn: Callable[[LifecycleDisconnectData], None] = None
+    port: Optional[int] = None
+    bootstrap: Optional[ClientBootstrap] = None
+    socket_options: Optional[SocketOptions] = None
+    tls_ctx: Optional[ClientTlsContext] = None
+    http_proxy_options: Optional[HttpProxyOptions] = None
+    websocket_handshake_transform: Optional[Callable[[WebsocketHandshakeTransformArgs], None]] = None
+    connect_options: Optional[ConnectPacket] = None
+    session_behavior: Optional[ClientSessionBehaviorType] = None
+    extended_validation_and_flow_control_options: Optional[ExtendedValidationAndFlowControlOptions] = None
+    offline_queue_behavior: Optional[ClientOperationQueueBehaviorType] = None
+    retry_jitter_mode: Optional[ExponentialBackoffJitterMode] = None
+    min_reconnect_delay_ms: Optional[int] = None
+    max_reconnect_delay_ms: Optional[int] = None
+    min_connected_time_to_reset_reconnect_delay_ms: Optional[int] = None
+    ping_timeout_ms: Optional[int] = None
+    connack_timeout_ms: Optional[int] = None
+    ack_timeout_sec: Optional[int] = None
+    topic_aliasing_options: Optional[TopicAliasingOptions] = None
+    on_publish_callback_fn: Optional[Callable[[PublishReceivedData], None]] = None
+    on_lifecycle_event_stopped_fn: Optional[Callable[[LifecycleStoppedData], None]] = None
+    on_lifecycle_event_attempting_connect_fn: Optional[Callable[[LifecycleAttemptingConnectData], None]] = None
+    on_lifecycle_event_connection_success_fn: Optional[Callable[[LifecycleConnectSuccessData], None]] = None
+    on_lifecycle_event_connection_failure_fn: Optional[Callable[[LifecycleConnectFailureData], None]] = None
+    on_lifecycle_event_disconnection_fn: Optional[Callable[[LifecycleDisconnectData], None]] = None
     disable_metrics: bool = False
     metrics: Optional[AWSIoTMetrics] = None
 
@@ -1741,20 +1745,20 @@ class _Mqtt5to3AdapterOptions:
             self,
             host_name: str,
             port: int,
-            client_id: str,
+            client_id: Optional[str],
             socket_options: SocketOptions,
-            min_reconnect_delay_ms: int,
-            max_reconnect_delay_ms: int,
-            ping_timeout_ms: int,
-            keep_alive_secs: int,
-            ack_timeout_secs: int,
-            clean_session: int,
-            disable_metrics: bool):
+            min_reconnect_delay_ms: Optional[int],
+            max_reconnect_delay_ms: Optional[int],
+            ping_timeout_ms: Optional[int],
+            keep_alive_secs: Optional[int],
+            ack_timeout_secs: Optional[int],
+            clean_session: Optional[bool],
+            disable_metrics: bool) -> None:
         self.host_name = host_name
         self.port = port
-        self.client_id = "" if client_id is None else client_id
-        self.socket_options = socket_options
-        self.min_reconnect_delay_ms = 5 if min_reconnect_delay_ms is None else min_reconnect_delay_ms
+        self.client_id: str = "" if client_id is None else client_id
+        self.socket_options: SocketOptions = socket_options
+        self.min_reconnect_delay_ms: int = 5 if min_reconnect_delay_ms is None else min_reconnect_delay_ms
         self.max_reconnect_delay_ms: int = 60 if max_reconnect_delay_ms is None else max_reconnect_delay_ms
         self.ping_timeout_ms: int = 3000 if ping_timeout_ms is None else ping_timeout_ms
         self.keep_alive_secs: int = 1200 if keep_alive_secs is None else keep_alive_secs
@@ -1773,7 +1777,7 @@ class Client(NativeResource):
 
     """
 
-    def __init__(self, client_options: ClientOptions):
+    def __init__(self, client_options: ClientOptions) -> None:
         super().__init__()
 
         core = _ClientCore(client_options)
@@ -1805,7 +1809,7 @@ class Client(NativeResource):
             will = connect_options.will
 
         websocket_is_none = client_options.websocket_handshake_transform is None
-        self.tls_ctx = client_options.tls_ctx
+        self.tls_ctx: Optional[ClientTlsContext] = client_options.tls_ctx
         self._binding = _awscrt.mqtt5_client_new(self,
                                                  client_options.host_name,
                                                  client_options.port,
@@ -1853,9 +1857,9 @@ class Client(NativeResource):
                                                  core)
 
         # Store the options for adapter
-        self.adapter_options = _Mqtt5to3AdapterOptions(
+        self.adapter_options: _Mqtt5to3AdapterOptions = _Mqtt5to3AdapterOptions(
             host_name=client_options.host_name,
-            port=client_options.port,
+            port=cast(int, client_options.port),
             client_id=connect_options.client_id,
             socket_options=socket_options,
             min_reconnect_delay_ms=client_options.min_reconnect_delay_ms,
@@ -1867,14 +1871,14 @@ class Client(NativeResource):
                 client_options.session_behavior < ClientSessionBehaviorType.REJOIN_ALWAYS if client_options.session_behavior else True),
             disable_metrics=client_options.disable_metrics)
 
-    def start(self):
+    def start(self) -> None:
         """Notifies the MQTT5 client that you want it maintain connectivity to the configured endpoint.
         The client will attempt to stay connected using the properties of the reconnect-related parameters in the mqtt5 client configuration.
 
         This is an asynchronous operation."""
         _awscrt.mqtt5_client_start(self._binding)
 
-    def stop(self, disconnect_packet: DisconnectPacket = None):
+    def stop(self, disconnect_packet: Optional[DisconnectPacket] = None) -> None:
         """Notifies the MQTT5 client that you want it to end connectivity to the configured endpoint, disconnecting any existing connection and halting any reconnect attempts.
 
         This is an asynchronous operation.
@@ -1884,7 +1888,7 @@ class Client(NativeResource):
         """
         is_disconnect_packet_none = disconnect_packet is None
 
-        if is_disconnect_packet_none:
+        if disconnect_packet is None:
             disconnect_packet = DisconnectPacket()
 
         _awscrt.mqtt5_client_stop(self._binding,
@@ -1895,7 +1899,7 @@ class Client(NativeResource):
                                   disconnect_packet.user_properties,
                                   disconnect_packet.server_reference)
 
-    def publish(self, publish_packet: PublishPacket):
+    def publish(self, publish_packet: PublishPacket) -> 'Future[PublishCompletionData]':
         """Tells the client to attempt to send a PUBLISH packet.
 
         Will return a future containing a PubAckResult if the publish is successful. The data in the PubAckResult varies depending on the QoS of the Publish. For QoS 0, the PubAckResult will not contain data. For QoS 1, the PubAckResult will contain a PubAckPacket. See PubAckResult class documentation for more info.
@@ -1907,7 +1911,7 @@ class Client(NativeResource):
             A future with a (:class:`PublishCompletionData`)
         """
 
-        future = Future()
+        future: 'Future[PublishCompletionData]' = Future()
 
         # TODO QoS 2 Pubcomp will be handled through the same callback in the future
         def puback(error_code, qos, reason_code, reason_string, user_properties_tuples):
@@ -1941,7 +1945,7 @@ class Client(NativeResource):
 
         return future
 
-    def subscribe(self, subscribe_packet: SubscribePacket):
+    def subscribe(self, subscribe_packet: SubscribePacket) -> 'Future[SubackPacket]':
         """Tells the client to attempt to subscribe to one or more topic filters.
 
         Args:
@@ -1951,7 +1955,7 @@ class Client(NativeResource):
             A future with a (:class:`SubackPacket`)
         """
 
-        future = Future()
+        future: 'Future[SubackPacket]' = Future()
 
         def suback(error_code, reason_codes, reason_string, user_properties_tuples):
             suback_packet = SubackPacket()
@@ -1971,7 +1975,7 @@ class Client(NativeResource):
 
         return future
 
-    def unsubscribe(self, unsubscribe_packet: UnsubscribePacket):
+    def unsubscribe(self, unsubscribe_packet: UnsubscribePacket) -> 'Future[UnsubackPacket]':
         """Tells the client to attempt to unsubscribe from one or more topic filters.
 
         Args:
@@ -1981,7 +1985,7 @@ class Client(NativeResource):
             A future with a (:class:`UnsubackPacket`)
         """
 
-        future = Future()
+        future: 'Future[UnsubackPacket]' = Future()
 
         def unsuback(error_code, reason_codes, reason_string, user_properties_tuples):
             unsuback_packet = UnsubackPacket()
@@ -2001,7 +2005,7 @@ class Client(NativeResource):
 
         return future
 
-    def get_stats(self):
+    def get_stats(self) -> OperationStatisticsData:
         """Queries the client's internal statistics for incomplete operations.
 
         Returns:
@@ -2012,7 +2016,7 @@ class Client(NativeResource):
         return OperationStatisticsData(result[0], result[1], result[2], result[3])
 
     def invoke_publish_acknowledgement(
-            self, publish_acknowledgement_control_handle: 'PublishAcknowledgementControlHandle'):
+            self, publish_acknowledgement_control_handle: 'PublishAcknowledgementControlHandle') -> None:
         """Sends a publish acknowledgement for a QoS 1 PUBLISH that was previously acquired for manual control.
 
         To use manual publish acknowledgement control, call acquire_publish_acknowledgement_control() within
@@ -2032,8 +2036,9 @@ class Client(NativeResource):
             publish_acknowledgement_control_handle._control_id
         )
 
-    def new_connection(self, on_connection_interrupted=None, on_connection_resumed=None,
-                       on_connection_success=None, on_connection_failure=None, on_connection_closed=None):
+    def new_connection(self, on_connection_interrupted: Optional[Callable[..., None]] = None,
+                       on_connection_resumed: Optional[Callable[..., None]] = None,
+                       on_connection_success: Optional[Callable[..., None]] = None, on_connection_failure: Optional[Callable[..., None]] = None, on_connection_closed: Optional[Callable[..., None]] = None) -> 'Mqtt3Connection':
         from awscrt.mqtt import Connection
         """ Returns a new Mqtt3 Connection Object wraps the Mqtt5 client.
 

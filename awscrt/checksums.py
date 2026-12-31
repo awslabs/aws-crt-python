@@ -116,7 +116,7 @@ def combine_crc64nvme(crc64nvme_result1: int, crc64nvme_result2: int, data_lengt
 
 
 class XXHash(NativeResource):
-    def __init__(self, binding):
+    def __init__(self, binding: object) -> None:
         super().__init__()
         self._binding = binding
 
@@ -162,7 +162,7 @@ class XXHash(NativeResource):
         """
         return _awscrt.xxhash3_128_compute(input, seed)
 
-    def update(self, input: Union[bytes, bytearray, memoryview]):
+    def update(self, input: Union[bytes, bytearray, memoryview]) -> None:
         """
         Updates hash with the provided input.
         """

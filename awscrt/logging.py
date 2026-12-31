@@ -139,7 +139,7 @@ def _python_logging_callback(crt_level, message, subject_id, subject_name, threa
     logger.log(py_level, '%s', message)
 
 
-def init_logging(level: int = logging.DEBUG):
+def init_logging(level: int = logging.DEBUG) -> None:
     """Initialize CRT logging, routing output through Python's logging module.
 
     Log messages appear under the ``awscrt`` logger hierarchy, with each CRT
@@ -179,7 +179,7 @@ def init_logging(level: int = logging.DEBUG):
     _level = level
 
 
-def set_log_level(level: int):
+def set_log_level(level: int) -> None:
     """Change the CRT log level. :func:`init_logging` must have been called first.
 
     Set log level to logging.NOTSET to disable the logger. Cleaning up the logger
@@ -198,19 +198,19 @@ def set_log_level(level: int):
     _level = level
 
 
-def enable_trace_logs():
+def enable_trace_logs() -> None:
     """Enable the CRT's most verbose native logs (Trace), emitted at ``logging.DEBUG``.
     :func:`init_logging` must have been called first.
     """
     _awscrt.set_log_level(int(LogLevel.Trace))
 
 
-def disable_trace_logs():
+def disable_trace_logs() -> None:
     """Restore the level last set by :func:`init_logging` or :func:`set_log_level`."""
     _awscrt.set_log_level(int(_PY_TO_CRT_LEVEL[_level]))
 
 
-def log(level: int, subject: LogSubject, message: str):
+def log(level: int, subject: LogSubject, message: str) -> None:
     """Log a message through the CRT's configured logger.
 
     Args:

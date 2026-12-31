@@ -5,7 +5,7 @@ import _awscrt
 
 from awscrt import NativeResource
 from enum import IntEnum
-from typing import Callable, Any, Union
+from typing import Any, Callable, Dict, List, Optional, Union
 
 
 class AwsCborType(IntEnum):
@@ -100,7 +100,7 @@ class AwsCborEncoder(NativeResource):
         """
         return _awscrt.cbor_encoder_get_encoded_data(self._binding)
 
-    def reset(self):
+    def reset(self) -> None:
         """Clear the encoder's internal buffer and reset to initial state.
 
         After calling this method, the encoder is ready to encode new data from scratch.
@@ -114,7 +114,7 @@ class AwsCborEncoder(NativeResource):
         """
         return _awscrt.cbor_encoder_reset(self._binding)
 
-    def write_int(self, val: int):
+    def write_int(self, val: int) -> None:
         """Write an int as cbor formatted,
             val less than -2^64 will be encoded as Negative bignum for CBOR
             val between -2^64 to -1, inclusive, will be encode as negative integer for CBOR
@@ -131,7 +131,7 @@ class AwsCborEncoder(NativeResource):
             val_to_encode = -1 - val
             return _awscrt.cbor_encoder_write_negint(self._binding, val_to_encode)
 
-    def write_float(self, val: float):
+    def write_float(self, val: float) -> None:
         """Write a double as cbor formatted
             Encodes as the most compact CBOR representation without loss of precision.
 
@@ -141,7 +141,7 @@ class AwsCborEncoder(NativeResource):
         # Floating point numbers are usually implemented using double in C
         return _awscrt.cbor_encoder_write_float(self._binding, val)
 
-    def write_bytes(self, val: bytes):
+    def write_bytes(self, val: bytes) -> None:
         """Write bytes as cbor formatted
 
         Args:
@@ -149,7 +149,7 @@ class AwsCborEncoder(NativeResource):
         """
         return _awscrt.cbor_encoder_write_bytes(self._binding, val)
 
-    def write_text(self, val: str):
+    def write_text(self, val: str) -> None:
         """Write text as cbor formatted
 
         Args:
@@ -157,7 +157,7 @@ class AwsCborEncoder(NativeResource):
         """
         return _awscrt.cbor_encoder_write_text(self._binding, val)
 
-    def write_array_start(self, number_entries: int):
+    def write_array_start(self, number_entries: int) -> None:
         """Add a start of array element.
             for a number of the cbor data items to be included in the array.
             `number_entries` should 0 to 2^64 inclusive.
@@ -171,7 +171,7 @@ class AwsCborEncoder(NativeResource):
 
         return _awscrt.cbor_encoder_write_array_start(self._binding, number_entries)
 
-    def write_map_start(self, number_entries: int):
+    def write_map_start(self, number_entries: int) -> None:
         """Add a start of map element, with the `number_entries`
             for the number of pair of cbor data items to be included in the map.
             `number_entries` should 0 to 2^64 inclusive.
@@ -185,7 +185,7 @@ class AwsCborEncoder(NativeResource):
 
         return _awscrt.cbor_encoder_write_map_start(self._binding, number_entries)
 
-    def write_tag(self, tag_number: int):
+    def write_tag(self, tag_number: int) -> None:
         """Add a tag number.
         Notes: it's user's responsibility to keep the integrity of the tagged value to follow the RFC8949 section 3.4
 
@@ -197,54 +197,54 @@ class AwsCborEncoder(NativeResource):
 
         return _awscrt.cbor_encoder_write_tag(self._binding, tag_number)
 
-    def write_null(self):
+    def write_null(self) -> None:
         """Add a simple value 22 as null. Refer to RFC8949 section 3.3
         """
         return _awscrt.cbor_encoder_write_simple_types(self._binding, AwsCborType.Null)
 
-    def write_undefined(self):
+    def write_undefined(self) -> None:
         """Add a simple value 23 as undefined. Refer to RFC8949 section 3.3
         """
         return _awscrt.cbor_encoder_write_simple_types(self._binding, AwsCborType.Undefined)
 
-    def write_indef_array_start(self):
+    def write_indef_array_start(self) -> None:
         """Begin an indefinite-length array. Must be closed with write_break().
         Refer to RFC8949 section 3.2.2
         """
         return _awscrt.cbor_encoder_write_simple_types(self._binding, AwsCborType.IndefArray)
 
-    def write_indef_map_start(self):
+    def write_indef_map_start(self) -> None:
         """Begin an indefinite-length map. Must be closed with write_break().
         Refer to RFC8949 section 3.2.2
         """
         return _awscrt.cbor_encoder_write_simple_types(self._binding, AwsCborType.IndefMap)
 
-    def write_indef_bytes_start(self):
+    def write_indef_bytes_start(self) -> None:
         """Begin an indefinite-length byte string. Must be followed by definite-length
         byte strings and closed with write_break().
         Refer to RFC8949 section 3.2.2
         """
         return _awscrt.cbor_encoder_write_simple_types(self._binding, AwsCborType.IndefBytes)
 
-    def write_indef_text_start(self):
+    def write_indef_text_start(self) -> None:
         """Begin an indefinite-length text string. Must be followed by definite-length
         text strings and closed with write_break().
         Refer to RFC8949 section 3.2.2
         """
         return _awscrt.cbor_encoder_write_simple_types(self._binding, AwsCborType.IndefStr)
 
-    def write_break(self):
+    def write_break(self) -> None:
         """Write a break code (0xFF) to close an indefinite-length item.
         Refer to RFC8949 section 3.2.2
         """
         return _awscrt.cbor_encoder_write_simple_types(self._binding, AwsCborType.Break)
 
-    def write_bool(self, val: bool):
+    def write_bool(self, val: bool) -> None:
         """Add a simple value 20/21 as false/true. Refer to RFC8949 section 3.3
         """
         return _awscrt.cbor_encoder_write_bool(self._binding, val)
 
-    def write_epoch_time(self, val: float):
+    def write_epoch_time(self, val: float) -> None:
         """Helper to write second-based epoch time as cbor formatted
         Args:
             val (float): second-based epoch time, float value to represent the precision less than 1 second.
@@ -254,19 +254,19 @@ class AwsCborEncoder(NativeResource):
         # write the epoch time as float, which will be encoded as small as possible without loss of precision.
         return _awscrt.cbor_encoder_write_float(self._binding, val)
 
-    def write_list(self, val: list):
+    def write_list(self, val: List[Any]) -> None:
         """Generic helper API to write the whole list as cbor formatted.
         The content of the list will be encoded as data_item.
         """
         return _awscrt.cbor_encoder_write_py_list(self._binding, val)
 
-    def write_dict(self, val: dict):
+    def write_dict(self, val: Dict[Any, Any]) -> None:
         """Generic helper API to write the whole dict as cbor formatted.
         The content of the dict will be encoded as data_item.
         """
         return _awscrt.cbor_encoder_write_py_dict(self._binding, val)
 
-    def write_data_item(self, data_item: Any):
+    def write_data_item(self, data_item: Any) -> None:
         """Generic API to write any type of an data_item as cbor formatted.
         Specifically, it will be based on the type of data_item to decide how to encode it.
         The supported type of data_item are:
@@ -359,7 +359,9 @@ class AwsCborDecoder(NativeResource):
         ```
     """
 
-    def __init__(self, src: bytes, on_epoch_time: Callable[[Union[int, float]], Any] = None, **kwargs):
+    def __init__(self, src: bytes,
+                 on_epoch_time: Optional[Callable[[Union[int, float]], Any]] = None,
+                 **kwargs: object) -> None:
         """Create an instance of AwsCborDecoder with the src data to be decoded.
         The src data should be a bytes of cbor formatted data.
 
@@ -417,7 +419,7 @@ class AwsCborDecoder(NativeResource):
         start_idx = len(self._src) - remaining_length
         return self._src[start_idx:]
 
-    def reset_src(self, src: bytes):
+    def reset_src(self, src: bytes) -> None:
         """Reset the src data to be decoded.
         Note: the previous src data will be discarded.
             Use `get_remaining_bytes` to fetch the remaining bytes if needed before invoking this function.
@@ -425,7 +427,7 @@ class AwsCborDecoder(NativeResource):
         self._src = src
         _awscrt.cbor_decoder_reset_src(self._binding, src)
 
-    def consume_next_single_element(self):
+    def consume_next_single_element(self) -> None:
         """
         Consume the next single element, without the content followed by the element.
 
@@ -445,7 +447,7 @@ class AwsCborDecoder(NativeResource):
         """
         return _awscrt.cbor_decoder_consume_next_element(self._binding)
 
-    def consume_next_whole_data_item(self):
+    def consume_next_whole_data_item(self) -> None:
         """
         Consume the next data item, includes all the content within the data item.
         Specifically, it read extra for the types listed below:
@@ -540,14 +542,14 @@ class AwsCborDecoder(NativeResource):
         """
         return _awscrt.cbor_decoder_pop_next_tag(self._binding)
 
-    def pop_next_list(self) -> list:
+    def pop_next_list(self) -> List[Any]:
         """Return and consume the next data item as list if it's a `AwsCborType.ArrayStart` or `AwsCborType.IndefArray`
         Otherwise, it will raise ValueError.
         It consumes the all the content of the array as `pop_next_data_item`.
         """
         return _awscrt.cbor_decoder_pop_next_py_list(self._binding)
 
-    def pop_next_map(self) -> dict:
+    def pop_next_map(self) -> Dict[Any, Any]:
         """Return and consume the next data item as list if it's a `AwsCborType.MapStart` or `AwsCborType.IndefMap`
         Otherwise, it will raise ValueError.
         It consumes the all the content of the map as `pop_next_data_item`.

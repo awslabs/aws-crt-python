@@ -4,7 +4,7 @@
 import _awscrt
 
 
-def from_code(code):
+def from_code(code: int) -> BaseException:
     """Given an AWS Common Runtime error code, return an exception.
 
     Returns a common Python exception type, if it's appropriate.
@@ -41,14 +41,14 @@ class AwsCrtError(Exception):
         message (str): Message about error.
     """
 
-    def __init__(self, code, name, message):
+    def __init__(self, code: int, name: str, message: str) -> None:
         self.code = code
         self.name = name
         self.message = message
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "{0}(name={1}, message={2}, code={3})".format(
             self.__class__.__name__, repr(self.name), repr(self.message), self.code)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "{}: {}".format(self.name, self.message)

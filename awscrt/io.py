@@ -12,7 +12,7 @@ import _awscrt
 from awscrt import NativeResource
 from enum import IntEnum
 import threading
-from typing import Union
+from typing import Literal, Optional, Protocol, Sequence, Union, cast, overload
 
 
 class _CertificateSource(IntEnum):
@@ -39,7 +39,7 @@ class LogLevel(IntEnum):
     Trace = 6  #:
 
 
-def init_logging(log_level, file_name):
+def init_logging(log_level: LogLevel, file_name: str) -> None:
     """Initialize logging in `awscrt`.
 
     Args:
@@ -53,7 +53,7 @@ def init_logging(log_level, file_name):
     _awscrt.init_logging(log_level, file_name)
 
 
-def set_log_level(log_level):
+def set_log_level(log_level: LogLevel) -> None:
     """Change the log level of `awscrt`. init_logging() must have been called
     before using this function or else an exception will be raised.
 
@@ -86,11 +86,11 @@ class EventLoopGroup(NativeResource):
             EventLoopGroup object is destroyed.
     """
 
-    _static_event_loop_group = None
+    _static_event_loop_group: 'Optional[EventLoopGroup]' = None
     _static_event_loop_group_lock = threading.Lock()
     __slots__ = ('shutdown_event')
 
-    def __init__(self, num_threads=None, cpu_group=None):
+    def __init__(self, num_threads: Optional[int] = None, cpu_group: Optional[int] = None) -> None:
         super().__init__()
 
         if num_threads is None:
@@ -108,11 +108,11 @@ class EventLoopGroup(NativeResource):
         def on_shutdown():
             shutdown_event.set()
 
-        self.shutdown_event = shutdown_event
+        self.shutdown_event: threading.Event = shutdown_event
         self._binding = _awscrt.event_loop_group_new(num_threads, is_pinned, cpu_group, on_shutdown)
 
     @staticmethod
-    def get_or_create_static_default():
+    def get_or_create_static_default() -> 'EventLoopGroup':
         """Get the shared default EventLoopGroup, creating it on first use.
 
         It has the default number of event-loops, capped at AWS_EVENT_LOOP_GROUP_STATIC_DEFAULT_MAX_LOOPS.
@@ -128,7 +128,7 @@ class EventLoopGroup(NativeResource):
             return EventLoopGroup._static_event_loop_group
 
     @staticmethod
-    def release_static_default():
+    def release_static_default() -> None:
         with EventLoopGroup._static_event_loop_group_lock:
             EventLoopGroup._static_event_loop_group = None
 
@@ -146,18 +146,18 @@ class DefaultHostResolver(HostResolverBase):
         max_hosts(int): Max host names to cache.
     """
 
-    _static_host_resolver = None
+    _static_host_resolver: 'Optional[DefaultHostResolver]' = None
     _static_host_resolver_lock = threading.Lock()
     __slots__ = ()
 
-    def __init__(self, event_loop_group, max_hosts=16):
+    def __init__(self, event_loop_group: EventLoopGroup, max_hosts: int = 16) -> None:
         assert isinstance(event_loop_group, EventLoopGroup)
 
         super().__init__()
         self._binding = _awscrt.host_resolver_new_default(max_hosts, event_loop_group)
 
     @staticmethod
-    def get_or_create_static_default():
+    def get_or_create_static_default() -> 'DefaultHostResolver':
         with DefaultHostResolver._static_host_resolver_lock:
             if DefaultHostResolver._static_host_resolver is None:
                 DefaultHostResolver._static_host_resolver = DefaultHostResolver(
@@ -165,7 +165,7 @@ class DefaultHostResolver(HostResolverBase):
             return DefaultHostResolver._static_host_resolver
 
     @staticmethod
-    def release_static_default():
+    def release_static_default() -> None:
         with DefaultHostResolver._static_host_resolver_lock:
             DefaultHostResolver._static_host_resolver = None
 
@@ -183,11 +183,11 @@ class ClientBootstrap(NativeResource):
             Shutdown begins when the ClientBootstrap object is destroyed.
     """
 
-    _static_client_bootstrap = None
+    _static_client_bootstrap: 'Optional[ClientBootstrap]' = None
     _static_client_bootstrap_lock = threading.Lock()
     __slots__ = ('shutdown_event')
 
-    def __init__(self, event_loop_group, host_resolver):
+    def __init__(self, event_loop_group: EventLoopGroup, host_resolver: HostResolverBase) -> None:
         assert isinstance(event_loop_group, EventLoopGroup)
         assert isinstance(host_resolver, HostResolverBase)
 
@@ -198,11 +198,11 @@ class ClientBootstrap(NativeResource):
         def on_shutdown():
             shutdown_event.set()
 
-        self.shutdown_event = shutdown_event
+        self.shutdown_event: threading.Event = shutdown_event
         self._binding = _awscrt.client_bootstrap_new(event_loop_group, host_resolver, on_shutdown)
 
     @staticmethod
-    def get_or_create_static_default():
+    def get_or_create_static_default() -> 'ClientBootstrap':
         with ClientBootstrap._static_client_bootstrap_lock:
             if ClientBootstrap._static_client_bootstrap is None:
                 ClientBootstrap._static_client_bootstrap = ClientBootstrap(
@@ -211,7 +211,7 @@ class ClientBootstrap(NativeResource):
             return ClientBootstrap._static_client_bootstrap
 
     @staticmethod
-    def release_static_default():
+    def release_static_default() -> None:
         with ClientBootstrap._static_client_bootstrap_lock:
             ClientBootstrap._static_client_bootstrap = None
 
@@ -263,17 +263,17 @@ class SocketOptions:
         'keep_alive_timeout_secs', 'keep_alive_interval_secs', 'keep_alive_max_probes'
     )
 
-    def __init__(self):
+    def __init__(self) -> None:
         for slot in self.__slots__:
             setattr(self, slot, None)
 
-        self.domain = SocketDomain.IPv6
-        self.type = SocketType.Stream
-        self.connect_timeout_ms = 5000
-        self.keep_alive = False
-        self.keep_alive_interval_secs = 0
-        self.keep_alive_timeout_secs = 0
-        self.keep_alive_max_probes = 0
+        self.domain: SocketDomain = SocketDomain.IPv6
+        self.type: SocketType = SocketType.Stream
+        self.connect_timeout_ms: int = 5000
+        self.keep_alive: bool = False
+        self.keep_alive_interval_secs: int = 0
+        self.keep_alive_timeout_secs: int = 0
+        self.keep_alive_max_probes: int = 0
 
 
 class TlsVersion(IntEnum):
@@ -316,7 +316,7 @@ class TlsCipherPref(IntEnum):
     is based on the AWS-CRT-SDK-TLSv1.2-2023 s2n TLS policy with enhanced security restrictions. It supports AES-GCM and
     ECDHE cipher suites with ECDSA and RSA-PSS signature schemes, and uses NIST P-256 and P-384 curves only."""
 
-    def is_supported(self):
+    def is_supported(self) -> bool:
         """Return whether this Cipher Preference is available in the underlying platform's TLS implementation"""
         return _awscrt.is_tls_cipher_supported(self.value)
 
@@ -343,6 +343,27 @@ class TlsContextOptions:
             see :meth:`is_alpn_available()`. This can be customized per connection,
             via :meth:`TlsConnectionOptions.set_alpn_list()`.
     """
+    min_tls_ver: TlsVersion
+    cipher_pref: TlsCipherPref
+    verify_peer: bool
+    no_certificate_revocation: bool
+    alpn_list: Optional[Sequence[str]]
+    ca_dirpath: Optional[str]
+    ca_buffer: Optional[bytes]
+    certificate_buffer: Optional[bytes]
+    private_key_buffer: Optional[bytes]
+    pkcs12_filepath: Optional[str]
+    pkcs12_password: Optional[str]
+    _pkcs11_lib: Optional['Pkcs11Lib']
+    _pkcs11_user_pin: Optional[str]
+    _pkcs11_slot_id: Optional[int]
+    _pkcs11_token_label: Optional[str]
+    _pkcs11_private_key_label: Optional[str]
+    _pkcs11_cert_file_path: Optional[str]
+    _pkcs11_cert_file_contents: Optional[Union[str, bytes, bytearray]]
+    _windows_cert_store_path: Optional[str]
+    _certificate_source: Optional[_CertificateSource]
+
     __slots__ = (
         'min_tls_ver',
         'ca_dirpath',
@@ -366,7 +387,7 @@ class TlsContextOptions:
         '_certificate_source',
     )
 
-    def __init__(self):
+    def __init__(self) -> None:
 
         for slot in self.__slots__:
             setattr(self, slot, None)
@@ -377,7 +398,7 @@ class TlsContextOptions:
         self.no_certificate_revocation = False
 
     @staticmethod
-    def create_client_with_mtls_from_path(cert_filepath, pk_filepath):
+    def create_client_with_mtls_from_path(cert_filepath: str, pk_filepath: str) -> 'TlsContextOptions':
         """
         Create options configured for use with mutual TLS in client mode.
 
@@ -401,7 +422,7 @@ class TlsContextOptions:
         return TlsContextOptions.create_client_with_mtls(cert_buffer, key_buffer)
 
     @staticmethod
-    def create_client_with_mtls(cert_buffer, key_buffer):
+    def create_client_with_mtls(cert_buffer: bytes, key_buffer: bytes) -> 'TlsContextOptions':
         """
         Create options configured for use with mutual TLS in client mode.
 
@@ -428,11 +449,12 @@ class TlsContextOptions:
     def create_client_with_mtls_pkcs11(*,
                                        pkcs11_lib: 'Pkcs11Lib',
                                        user_pin: Union[str, None],
-                                       slot_id: int = None,
-                                       token_label: str = None,
-                                       private_key_label: str = None,
-                                       cert_file_path: str = None,
-                                       cert_file_contents=None):
+                                       slot_id: Optional[int] = None,
+                                       token_label: Optional[str] = None,
+                                       private_key_label: Optional[str] = None,
+                                       cert_file_path: Optional[str] = None,
+                                       cert_file_contents: Optional[Union[str, bytes, bytearray]] = None
+                                       ) -> 'TlsContextOptions':
         """
         Create options configured for use with mutual TLS in client mode,
         using a PKCS#11 library for private key operations.
@@ -485,7 +507,7 @@ class TlsContextOptions:
         return opt
 
     @staticmethod
-    def create_client_with_mtls_pkcs12(pkcs12_filepath, pkcs12_password):
+    def create_client_with_mtls_pkcs12(pkcs12_filepath: str, pkcs12_password: str) -> 'TlsContextOptions':
         """
         Create options configured for use with mutual TLS in client mode.
 
@@ -510,7 +532,7 @@ class TlsContextOptions:
         return opt
 
     @staticmethod
-    def create_client_with_mtls_windows_cert_store_path(cert_path):
+    def create_client_with_mtls_windows_cert_store_path(cert_path: str) -> 'TlsContextOptions':
         """
         Create options configured for use with mutual TLS in client mode,
         using a certificate in a Windows certificate store.
@@ -532,7 +554,7 @@ class TlsContextOptions:
         return opt
 
     @staticmethod
-    def create_server_from_path(cert_filepath, pk_filepath):
+    def create_server_from_path(cert_filepath: str, pk_filepath: str) -> 'TlsContextOptions':
         """
         Create options configured for use in server mode.
 
@@ -556,7 +578,7 @@ class TlsContextOptions:
         return TlsContextOptions.create_server(cert_buffer, key_buffer)
 
     @staticmethod
-    def create_server(cert_buffer, key_buffer):
+    def create_server(cert_buffer: bytes, key_buffer: bytes) -> 'TlsContextOptions':
         """
         Create options configured for use in server mode.
 
@@ -579,7 +601,7 @@ class TlsContextOptions:
         return opt
 
     @staticmethod
-    def create_server_pkcs12(pkcs12_filepath, pkcs12_password):
+    def create_server_pkcs12(pkcs12_filepath: str, pkcs12_password: str) -> 'TlsContextOptions':
         """
         Create options configured for use in server mode.
 
@@ -602,7 +624,8 @@ class TlsContextOptions:
         opt.verify_peer = False
         return opt
 
-    def override_default_trust_store_from_path(self, ca_dirpath=None, ca_filepath=None):
+    def override_default_trust_store_from_path(self, ca_dirpath: Optional[str] = None,
+                                               ca_filepath: Optional[str] = None) -> None:
         """Override default trust store.
 
         Args:
@@ -622,7 +645,7 @@ class TlsContextOptions:
 
         self.ca_dirpath = ca_dirpath
 
-    def override_default_trust_store(self, rootca_buffer):
+    def override_default_trust_store(self, rootca_buffer: bytes) -> None:
         """Override default trust store.
 
         Args:
@@ -644,7 +667,7 @@ class ClientTlsContext(NativeResource):
     """
     __slots__ = ('_min_tls_ver', '_cipher_pref', '_certificate_source')
 
-    def __init__(self, options):
+    def __init__(self, options: TlsContextOptions) -> None:
         assert isinstance(options, TlsContextOptions)
 
         super().__init__()
@@ -675,7 +698,7 @@ class ClientTlsContext(NativeResource):
             options._windows_cert_store_path,
         )
 
-    def new_connection_options(self):
+    def new_connection_options(self) -> 'TlsConnectionOptions':
         """Create a :class:`TlsConnectionOptions` that makes use of this TLS context.
 
         Returns:
@@ -697,14 +720,14 @@ class TlsConnectionOptions(NativeResource):
     """
     __slots__ = ('tls_ctx')
 
-    def __init__(self, tls_ctx):
+    def __init__(self, tls_ctx: ClientTlsContext) -> None:
         assert isinstance(tls_ctx, ClientTlsContext)
 
         super().__init__()
-        self.tls_ctx = tls_ctx
+        self.tls_ctx: ClientTlsContext = tls_ctx
         self._binding = _awscrt.tls_connections_options_new_from_ctx(tls_ctx)
 
-    def set_alpn_list(self, alpn_list):
+    def set_alpn_list(self, alpn_list: Sequence[str]) -> None:
         """Set names to use in Application Layer Protocol Negotiation (ALPN).
 
         This overrides any ALPN list on the TLS context, see :attr:`TlsContextOptions.alpn_list`.
@@ -715,7 +738,7 @@ class TlsConnectionOptions(NativeResource):
         """
         _awscrt.tls_connection_options_set_alpn_list(self, _alpn_list_to_str(alpn_list))
 
-    def set_server_name(self, server_name):
+    def set_server_name(self, server_name: str) -> None:
         """Set server name.
 
         Sets name for TLS Server Name Indication (SNI).
@@ -738,10 +761,14 @@ def _alpn_list_to_str(alpn_list):
     return None
 
 
-def is_alpn_available():
+def is_alpn_available() -> bool:
     """Returns True if Application Layer Protocol Negotiation (ALPN)
     is supported on this system."""
     return _awscrt.is_alpn_available()
+
+
+class _ReadableStream(Protocol):
+    def read(self, size: int, /) -> bytes: ...
 
 
 class InputStream(NativeResource):
@@ -753,7 +780,7 @@ class InputStream(NativeResource):
     __slots__ = ('_stream')
     # TODO: Implement IOBase interface so Python can read from this class as well.
 
-    def __init__(self, stream):
+    def __init__(self, stream: _ReadableStream) -> None:
         # duck-type instead of checking inheritance from IOBase.
         # At the least, stream must have read()
         if not callable(getattr(stream, 'read', None)):
@@ -787,8 +814,22 @@ class InputStream(NativeResource):
     def _seek(self, offset, whence):
         return self._stream.seek(offset, whence)
 
+    @overload
     @classmethod
-    def wrap(cls, stream, allow_none=False):
+    def wrap(cls, stream: 'Union[_ReadableStream, InputStream]', allow_none: bool = False) -> 'InputStream': ...
+
+    @overload
+    @classmethod
+    def wrap(cls, stream: None, allow_none: Literal[True]) -> None: ...
+
+    @overload
+    @classmethod
+    def wrap(cls, stream: 'Union[_ReadableStream, InputStream, None]',
+             allow_none: bool) -> 'Optional[InputStream]': ...
+
+    @classmethod
+    def wrap(cls, stream: 'Union[_ReadableStream, InputStream, None]',
+             allow_none: bool = False) -> 'Optional[InputStream]':
         """
         Given some stream type, returns an :class:`InputStream`.
 
@@ -806,7 +847,8 @@ class InputStream(NativeResource):
             return None
         if isinstance(stream, InputStream):
             return stream
-        return cls(stream)
+        # The constructor also validates unsupported input such as a disallowed None.
+        return cls(cast(_ReadableStream, stream))
 
 
 class Pkcs11Lib(NativeResource):
@@ -857,7 +899,7 @@ class Pkcs11Lib(NativeResource):
         valgrind with --leak-check).
         """
 
-    def __init__(self, *, file: str, behavior: InitializeFinalizeBehavior = None):
+    def __init__(self, *, file: str, behavior: Optional[InitializeFinalizeBehavior] = None) -> None:
         super().__init__()
         if behavior is None:
             behavior = Pkcs11Lib.InitializeFinalizeBehavior.DEFAULT

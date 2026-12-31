@@ -16,6 +16,8 @@ from awscrt.http import HttpProxyOptions, HttpRequest
 from awscrt.io import ClientBootstrap, ClientTlsContext, SocketOptions
 from dataclasses import dataclass
 from awscrt.mqtt5 import Client as Mqtt5Client
+from awscrt.mqtt5 import QoS as Mqtt5QoS
+from typing import Callable, Dict, List, Optional, Tuple, TypedDict, Union
 from awscrt.aws_iot_metrics import AWSIoTMetrics, _create_metrics_mqtt3
 
 
@@ -50,7 +52,7 @@ class QoS(IntEnum):
     does not support QoS 2 at time of writing (May 2020).
     """
 
-    def to_mqtt5(self):
+    def to_mqtt5(self) -> 'Mqtt5QoS':
         from awscrt.mqtt5 import QoS as Mqtt5QoS
         """Convert a Mqtt3 QoS to Mqtt5 QoS
 
@@ -129,11 +131,11 @@ class Will:
     """
     __slots__ = ('topic', 'qos', 'payload', 'retain')
 
-    def __init__(self, topic, qos, payload, retain):
-        self.topic = topic
-        self.qos = qos
-        self.payload = payload
-        self.retain = retain
+    def __init__(self, topic: str, qos: QoS, payload: Union[str, bytes, bytearray], retain: bool) -> None:
+        self.topic: str = topic
+        self.qos: QoS = qos
+        self.payload: Union[str, bytes, bytearray] = payload
+        self.retain: bool = retain
 
 
 @dataclass
@@ -147,7 +149,7 @@ class OnConnectionSuccessData:
                                 if this is False.
                                 Subscriptions can be re-established via resubscribe_existing_topics() if the connection was a reconnection.
     """
-    return_code: ConnectReturnCode = None
+    return_code: Optional[ConnectReturnCode] = None
     session_present: bool = False
 
 
@@ -156,9 +158,9 @@ class OnConnectionFailureData:
     """Dataclass containing data related to a on_connection_failure Callback
 
     Args:
-        error (ConnectReturnCode): Error code with reason for connection failure
+        error (Optional[BaseException]): Exception with reason for connection failure
     """
-    error: awscrt.exceptions.AwsCrtError = None
+    error: Optional[BaseException] = None
 
 
 @dataclass
@@ -182,12 +184,12 @@ class Client(NativeResource):
 
     __slots__ = ('tls_ctx')
 
-    def __init__(self, bootstrap=None, tls_ctx=None):
+    def __init__(self, bootstrap: Optional[ClientBootstrap] = None, tls_ctx: Optional[ClientTlsContext] = None) -> None:
         assert isinstance(bootstrap, ClientBootstrap) or bootstrap is None
         assert tls_ctx is None or isinstance(tls_ctx, ClientTlsContext)
 
         super().__init__()
-        self.tls_ctx = tls_ctx
+        self.tls_ctx: Optional[ClientTlsContext] = tls_ctx
         if not bootstrap:
             bootstrap = ClientBootstrap.get_or_create_static_default()
         self._binding = _awscrt.mqtt_client_new(bootstrap, tls_ctx)
@@ -207,6 +209,24 @@ class OperationStatisticsData:
     incomplete_operation_size: int = 0
     unacked_operation_count: int = 0
     unacked_operation_size: int = 0
+
+
+class _ConnectResult(TypedDict):
+    session_present: bool
+
+
+class _PacketResult(TypedDict):
+    packet_id: int
+
+
+class _SubscribeResult(_PacketResult):
+    topic: str
+    qos: QoS
+
+
+class _ResubscribeResult(TypedDict):
+    packet_id: Optional[int]
+    topics: List[Tuple[str, Optional[QoS]]]
 
 
 class Connection(NativeResource):
@@ -338,32 +358,32 @@ class Connection(NativeResource):
         """
 
     def __init__(self,
-                 client,
-                 host_name,
-                 port,
-                 client_id,
-                 clean_session=True,
-                 on_connection_interrupted=None,
-                 on_connection_resumed=None,
-                 reconnect_min_timeout_secs=5,
-                 reconnect_max_timeout_secs=60,
-                 keep_alive_secs=1200,
-                 ping_timeout_ms=3000,
-                 protocol_operation_timeout_ms=0,
-                 will=None,
-                 username=None,
-                 password=None,
-                 socket_options=None,
-                 use_websockets=False,
-                 websocket_proxy_options=None,
-                 websocket_handshake_transform=None,
-                 proxy_options=None,
-                 on_connection_success=None,
-                 on_connection_failure=None,
-                 on_connection_closed=None,
-                 disable_metrics=False,
-                 metrics=None,
-                 ):
+                 client: Union[Client, Mqtt5Client],
+                 host_name: str,
+                 port: int,
+                 client_id: str,
+                 clean_session: bool = True,
+                 on_connection_interrupted: Optional[Callable[..., None]] = None,
+                 on_connection_resumed: Optional[Callable[..., None]] = None,
+                 reconnect_min_timeout_secs: int = 5,
+                 reconnect_max_timeout_secs: int = 60,
+                 keep_alive_secs: int = 1200,
+                 ping_timeout_ms: int = 3000,
+                 protocol_operation_timeout_ms: int = 0,
+                 will: Optional[Will] = None,
+                 username: Optional[str] = None,
+                 password: Optional[str] = None,
+                 socket_options: Optional[SocketOptions] = None,
+                 use_websockets: bool = False,
+                 websocket_proxy_options: Optional[HttpProxyOptions] = None,
+                 websocket_handshake_transform: Optional[Callable[..., None]] = None,
+                 proxy_options: Optional[HttpProxyOptions] = None,
+                 on_connection_success: Optional[Callable[..., None]] = None,
+                 on_connection_failure: Optional[Callable[..., None]] = None,
+                 on_connection_closed: Optional[Callable[..., None]] = None,
+                 disable_metrics: bool = False,
+                 metrics: Optional[AWSIoTMetrics] = None,
+                 ) -> None:
 
         assert isinstance(client, Client) or isinstance(client, Mqtt5Client)
         assert callable(on_connection_interrupted) or on_connection_interrupted is None
@@ -390,7 +410,7 @@ class Connection(NativeResource):
         super().__init__()
 
         # init-only
-        self.client = client
+        self.client: Union[Client, Mqtt5Client] = client
         self._client_version = 5 if isinstance(client, Mqtt5Client) else 3
         self._on_connection_interrupted_cb = on_connection_interrupted
         self._on_connection_resumed_cb = on_connection_resumed
@@ -410,11 +430,11 @@ class Connection(NativeResource):
         self.keep_alive_secs = keep_alive_secs
         self.ping_timeout_ms = ping_timeout_ms
         self.protocol_operation_timeout_ms = protocol_operation_timeout_ms
-        self.will = will
+        self.will: Optional[Will] = will
         self.username = username
         self.password = password
-        self.socket_options = socket_options if socket_options else SocketOptions()
-        self.proxy_options = proxy_options if proxy_options else websocket_proxy_options
+        self.socket_options: SocketOptions = socket_options if socket_options else SocketOptions()
+        self.proxy_options: Optional[HttpProxyOptions] = proxy_options if proxy_options else websocket_proxy_options
         if disable_metrics:
             self._metrics = None
         else:
@@ -497,7 +517,7 @@ class Connection(NativeResource):
                 data = OnConnectionFailureData(error=awscrt.exceptions.from_code(error_code))
                 self._on_connection_failure_cb(connection=self, callback_data=data)
 
-    def connect(self):
+    def connect(self) -> 'Future[_ConnectResult]':
         """Open the actual connection to the server (async).
 
         Returns:
@@ -507,7 +527,7 @@ class Connection(NativeResource):
 
             * ['session_present'] (bool): is True if resuming existing session and False if new session.
         """
-        future = Future()
+        future: 'Future[_ConnectResult]' = Future()
 
         def on_connect(error_code, return_code, session_present):
             if return_code:
@@ -544,14 +564,14 @@ class Connection(NativeResource):
 
         return future
 
-    def reconnect(self):
+    def reconnect(self) -> 'Future[_ConnectResult]':
         """DEPRECATED.
 
         awscrt.mqtt.ClientConnection automatically reconnects.
         To cease reconnect attempts, call disconnect().
         To resume the connection, call connect().
         """
-        future = Future()
+        future: 'Future[_ConnectResult]' = Future()
 
         def on_connect(error_code, return_code, session_present):
             if return_code:
@@ -568,7 +588,7 @@ class Connection(NativeResource):
 
         return future
 
-    def disconnect(self):
+    def disconnect(self) -> 'Future[Dict[str, object]]':
         """Close the connection (async).
 
         Returns:
@@ -576,7 +596,7 @@ class Connection(NativeResource):
             The future will contain an empty dict.
         """
 
-        future = Future()
+        future: 'Future[Dict[str, object]]' = Future()
 
         def on_disconnect():
             future.set_result(dict())
@@ -589,7 +609,8 @@ class Connection(NativeResource):
 
         return future
 
-    def subscribe(self, topic, qos, callback=None):
+    def subscribe(self, topic: str, qos: Union[QoS, Mqtt5QoS],
+                  callback: Optional[Callable[..., None]] = None) -> 'Tuple[Future[_SubscribeResult], int]':
         """Subscribe to a topic filter (async).
 
         The client sends a SUBSCRIBE packet and the server responds with a SUBACK.
@@ -641,20 +662,20 @@ class Connection(NativeResource):
             types indicate other errors with the operation.
         """
 
-        future = Future()
+        future: 'Future[_SubscribeResult]' = Future()
         packet_id = 0
 
+        callback_wrapper: Optional[Callable[..., None]] = None
         if callback:
             uses_old_signature = self._check_uses_old_message_callback_signature(callback)
 
-            def callback_wrapper(topic, payload, dup, qos, retain):
+            def _callback_wrapper(topic, payload, dup, qos, retain):
                 if uses_old_signature:
                     callback(topic=topic, payload=payload)
                 else:
                     callback(topic=topic, payload=payload, dup=dup, qos=QoS(qos), retain=retain)
 
-        else:
-            callback_wrapper = None
+            callback_wrapper = _callback_wrapper
 
         def suback(packet_id, topic, qos, error_code):
             if error_code:
@@ -683,7 +704,7 @@ class Connection(NativeResource):
 
         return future, packet_id
 
-    def on_message(self, callback):
+    def on_message(self, callback: Optional[Callable[..., None]]) -> None:
         """Set callback to be invoked when ANY message is received.
 
         callback: Callback to invoke when message received, or None to disable.
@@ -705,22 +726,22 @@ class Connection(NativeResource):
         """
         assert callable(callback) or callback is None
 
+        callback_wrapper: Optional[Callable[..., None]] = None
         if callback:
 
             uses_old_signature = self._check_uses_old_message_callback_signature(callback)
 
-            def callback_wrapper(topic, payload, dup, qos, retain):
+            def _callback_wrapper(topic, payload, dup, qos, retain):
                 if uses_old_signature:
                     callback(topic=topic, payload=payload)
                 else:
                     callback(topic=topic, payload=payload, dup=dup, qos=QoS(qos), retain=retain)
 
-        else:
-            callback_wrapper = None
+            callback_wrapper = _callback_wrapper
 
         _awscrt.mqtt_client_connection_on_message(self._binding, callback_wrapper)
 
-    def unsubscribe(self, topic):
+    def unsubscribe(self, topic: str) -> 'Tuple[Future[_PacketResult], int]':
         """Unsubscribe from a topic filter (async).
 
         The client sends an UNSUBSCRIBE packet, and the server responds with an UNSUBACK.
@@ -736,7 +757,7 @@ class Connection(NativeResource):
 
             * ['packet_id'] (int): ID of the UNSUBSCRIBE packet being acknowledged.
         """
-        future = Future()
+        future: 'Future[_PacketResult]' = Future()
         packet_id = 0
 
         def unsuback(packet_id, error_code):
@@ -753,7 +774,7 @@ class Connection(NativeResource):
 
         return future, packet_id
 
-    def resubscribe_existing_topics(self):
+    def resubscribe_existing_topics(self) -> 'Tuple[Future[_ResubscribeResult], int]':
         """
         Subscribe again to all current topics.
 
@@ -782,7 +803,7 @@ class Connection(NativeResource):
                 to resubscribe to, then the list will be empty.
         """
         packet_id = 0
-        future = Future()
+        future: 'Future[_ResubscribeResult]' = Future()
 
         def on_suback(packet_id, topic_qos_tuples, error_code):
             if error_code:
@@ -804,7 +825,8 @@ class Connection(NativeResource):
 
         return future, packet_id
 
-    def publish(self, topic, payload, qos, retain=False):
+    def publish(self, topic: str, payload: Union[str, bytes, bytearray],
+                qos: Union[QoS, Mqtt5QoS], retain: bool = False) -> 'Tuple[Future[_PacketResult], int]':
         """Publish message (async).
 
         If the device is offline, the PUBLISH packet will be sent once the connection resumes.
@@ -829,7 +851,7 @@ class Connection(NativeResource):
 
             *   ['packet_id'] (int): ID of the PUBLISH packet that is complete.
         """
-        future = Future()
+        future: 'Future[_PacketResult]' = Future()
         packet_id = 0
 
         def puback(packet_id, error_code):
@@ -849,7 +871,7 @@ class Connection(NativeResource):
 
         return future, packet_id
 
-    def get_stats(self):
+    def get_stats(self) -> OperationStatisticsData:
         """Queries the connection's internal statistics for incomplete operations.
 
         Returns:
@@ -893,12 +915,12 @@ class WebsocketHandshakeTransformArgs:
         http_request (awscrt.http.HttpRequest): HTTP request for this handshake.
     """
 
-    def __init__(self, mqtt_connection, http_request, done_future):
-        self.mqtt_connection = mqtt_connection
+    def __init__(self, mqtt_connection: Connection, http_request: HttpRequest, done_future: 'Future[None]') -> None:
+        self.mqtt_connection: Connection = mqtt_connection
         self.http_request = http_request
         self._done_future = done_future
 
-    def set_done(self, exception=None):
+    def set_done(self, exception: Optional[BaseException] = None) -> None:
         """
         Mark the transformation complete.
         If exception is passed in, the handshake is canceled.

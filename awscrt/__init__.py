@@ -35,10 +35,12 @@ class NativeResource:
     # For tracking live NativeResources in tests/debug.
     # Note that WeakSet can accurately report if 0 objects exist, but iteration isn't 100% thread-safe.
     _track_lifetime = False
-    _living = WeakSet()
+    _living: 'WeakSet[NativeResource]' = WeakSet()
+
+    _binding: object
 
     __slots__ = ('_binding', '__weakref__')
 
-    def __init__(self):
+    def __init__(self) -> None:
         if NativeResource._track_lifetime:
             NativeResource._living.add(self)
