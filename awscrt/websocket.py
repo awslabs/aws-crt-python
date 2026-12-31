@@ -149,7 +149,7 @@ class Opcode(IntEnum):
     See `RFC 6455 section 5.5.3 <https://www.rfc-editor.org/rfc/rfc6455#section-5.5.3>`_.
     """
 
-    def is_data_frame(self):
+    def is_data_frame(self) -> bool:
         """True if this is a "data frame" opcode.
 
         TEXT, BINARY, and CONTINUATION are "data frames". The rest are "control" frames.
@@ -202,7 +202,7 @@ class OnConnectionSetupData:
     This is None if the connection failed before receiving an HTTP response.
     """
 
-    handshake_response_body: bytes = None
+    handshake_response_body: Optional[bytes] = None
     """The HTTP response body, if you're interested.
 
     This is only present if the server sent a full HTTP response rejecting the handshake.
@@ -239,7 +239,7 @@ class IncomingFrame:
 
     See `RFC 6455 section 5.4 - Fragmentation <https://www.rfc-editor.org/rfc/rfc6455#section-5.4>`_"""
 
-    def is_data_frame(self):
+    def is_data_frame(self) -> bool:
         """True if this is a "data frame".
 
         TEXT, BINARY, and CONTINUATION are "data frames". The rest are "control frames".
@@ -316,12 +316,12 @@ class WebSocket(NativeResource):
     Use :meth:`connect()` to establish a new client connection.
     """
 
-    def __init__(self, binding):
+    def __init__(self, binding: object) -> None:
         # Do not init a WebSocket directly, use websocket.connect()
         super().__init__()
         self._binding = binding
 
-    def close(self):
+    def close(self) -> None:
         """Close the WebSocket asynchronously.
 
         You should call this when you are done with a healthy WebSocket,
@@ -342,7 +342,7 @@ class WebSocket(NativeResource):
         *,
         fin: bool = True,
         on_complete: Optional[Callable[[OnSendFrameCompleteData], None]] = None,
-    ):
+    ) -> None:
         """Send a WebSocket frame asynchronously.
 
         See `RFC 6455 section 5 - Data Framing <https://www.rfc-editor.org/rfc/rfc6455#section-5>`_
@@ -400,7 +400,7 @@ class WebSocket(NativeResource):
             fin,
             _on_complete)
 
-    def increment_read_window(self, size: int):
+    def increment_read_window(self, size: int) -> None:
         """Manually increment the read window by this many bytes, to continue receiving frames.
 
         See :ref:`flow-control-reading` for a thorough explanation.
@@ -541,7 +541,7 @@ def connect(
     on_incoming_frame_begin: Optional[Callable[[OnIncomingFrameBeginData], None]] = None,
     on_incoming_frame_payload: Optional[Callable[[OnIncomingFramePayloadData], None]] = None,
     on_incoming_frame_complete: Optional[Callable[[OnIncomingFrameCompleteData], None]] = None,
-):
+) -> None:
     """Asynchronously establish a client WebSocket connection.
 
     The `on_connection_setup` callback is invoked once the connection

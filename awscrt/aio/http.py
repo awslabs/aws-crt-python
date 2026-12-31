@@ -21,7 +21,7 @@ import asyncio
 from collections import deque
 from io import BytesIO
 from concurrent.futures import Future
-from typing import List, Tuple, Optional, Callable, AsyncIterator
+from typing import List, Tuple, Optional, Callable, AsyncIterator, Deque, cast
 import threading
 
 
@@ -93,7 +93,7 @@ class AIOHttpClientConnectionUnified(HttpClientConnectionBase):
             asyncio_connection=True,
             manual_window_management=manual_window_management,
             initial_window_size=initial_window_size)
-        return await asyncio.wrap_future(future)
+        return cast(AIOHttpClientConnectionUnified, await asyncio.wrap_future(future))
 
     async def close(self) -> None:
         """Close the connection asynchronously.
@@ -109,7 +109,7 @@ class AIOHttpClientConnectionUnified(HttpClientConnectionBase):
 
     def request(self,
                 request: 'HttpRequest',
-                request_body_generator: AsyncIterator[bytes] = None,
+                request_body_generator: Optional[AsyncIterator[bytes]] = None,
                 loop: Optional[asyncio.AbstractEventLoop] = None) -> 'AIOHttpClientStreamUnified':
         """Create `AIOHttpClientStreamUnified` to carry out the request/response exchange.
 
@@ -192,11 +192,11 @@ class AIOHttpClientConnection(AIOHttpClientConnectionUnified):
             manual_window_management=manual_window_management,
             initial_window_size=initial_window_size,
             read_buffer_capacity=read_buffer_capacity)
-        return await asyncio.wrap_future(future)
+        return cast(AIOHttpClientConnection, await asyncio.wrap_future(future))
 
     def request(self,
                 request: 'HttpRequest',
-                request_body_generator: AsyncIterator[bytes] = None,
+                request_body_generator: Optional[AsyncIterator[bytes]] = None,
                 loop: Optional[asyncio.AbstractEventLoop] = None) -> 'AIOHttpClientStream':
         """Create `AIOHttpClientStream` to carry out the request/response exchange.
 
@@ -290,11 +290,11 @@ class AIOHttp2ClientConnection(AIOHttpClientConnectionUnified):
             conn_manual_window_management=conn_manual_window_management,
             conn_window_size_threshold=conn_window_size_threshold,
             stream_window_size_threshold=stream_window_size_threshold)
-        return await asyncio.wrap_future(future)
+        return cast(AIOHttp2ClientConnection, await asyncio.wrap_future(future))
 
     def request(self,
                 request: 'HttpRequest',
-                request_body_generator: AsyncIterator[bytes] = None,
+                request_body_generator: Optional[AsyncIterator[bytes]] = None,
                 loop: Optional[asyncio.AbstractEventLoop] = None) -> 'AIOHttp2ClientStream':
         """Create `AIOHttp2ClientStream` to carry out the request/response exchange.
 
@@ -333,9 +333,9 @@ class AIOHttpClientStreamUnified(HttpClientStreamBase):
         '_deque_lock')
 
     def __init__(self,
-                 connection: AIOHttpClientConnection,
+                 connection: AIOHttpClientConnectionUnified,
                  request: HttpRequest,
-                 request_body_generator: AsyncIterator[bytes] = None,
+                 request_body_generator: Optional[AsyncIterator[bytes]] = None,
                  loop: Optional[asyncio.AbstractEventLoop] = None) -> None:
 
         # Initialize the parent class
@@ -352,16 +352,16 @@ class AIOHttpClientStreamUnified(HttpClientStreamBase):
 
         # Lock to protect check-then-act sequences on deques for thread safety in free-threaded Python
         self._deque_lock = threading.Lock()
-        self._chunk_futures = deque()
-        self._received_chunks = deque()
+        self._chunk_futures: 'Deque[Future[bytes]]' = deque()
+        self._received_chunks: Deque[bytes] = deque()
         self._stream_completed = False
 
         # Create futures for async operations
         self._completion_future = Future()
-        self._remote_completion_future = Future()
-        self._response_status_future = Future()
-        self._response_headers_future = Future()
-        self._status_code = None
+        self._remote_completion_future: 'Future[None]' = Future()
+        self._response_status_future: 'Future[int]' = Future()
+        self._response_headers_future: 'Future[List[Tuple[str, str]]]' = Future()
+        self._status_code: Optional[int] = None
 
         self._request_body_generator = request_body_generator
         if self._request_body_generator is not None:
@@ -406,7 +406,7 @@ class AIOHttpClientStreamUnified(HttpClientStreamBase):
     def _on_complete(self, error_code: int) -> None:
         """Set the completion status of the stream."""
         if error_code == 0:
-            self._completion_future.set_result(self._status_code)
+            self._completion_future.set_result(cast(int, self._status_code))
         else:
             self._completion_future.set_exception(awscrt.exceptions.from_code(error_code))
 
@@ -449,7 +449,7 @@ class AIOHttpClientStreamUnified(HttpClientStreamBase):
             elif self._completion_future.done() or self._remote_completion_future.done():
                 return b""
             else:
-                future = Future()
+                future: 'Future[bytes]' = Future()
                 self._chunk_futures.append(future)
 
         # Await outside lock
@@ -502,9 +502,9 @@ class AIOHttp2ClientStream(AIOHttpClientStreamUnified):
     """
 
     def __init__(self,
-                 connection: AIOHttpClientConnection,
+                 connection: AIOHttp2ClientConnection,
                  request: HttpRequest,
-                 request_body_generator: AsyncIterator[bytes] = None,
+                 request_body_generator: Optional[AsyncIterator[bytes]] = None,
                  loop: Optional[asyncio.AbstractEventLoop] = None) -> None:
         super().__init__(connection, request, request_body_generator=request_body_generator, loop=loop)
 

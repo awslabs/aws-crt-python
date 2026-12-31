@@ -42,11 +42,12 @@ class SubscriptionStatusEvent:
     An event that describes a change in subscription status for a streaming operation.
 
     Args:
-        type (SubscriptionStatusEventType):  The type of status change represented by the event
-        error (Optional[Exception]):  Describes an underlying reason for the event.  Only set for SubscriptionLost and SubscriptionHalted.
+        type (Optional[int]): The status change represented by the event (a SubscriptionStatusEventType value)
+        error (Optional[BaseException]): Describes an underlying reason for the event.
+            Only set for SubscriptionLost and SubscriptionHalted.
     """
-    type: SubscriptionStatusEventType = None
-    error: 'Optional[Exception]' = None
+    type: Optional[int] = None
+    error: 'Optional[BaseException]' = None
 
 
 @dataclass
@@ -87,7 +88,7 @@ class StreamingOperationOptions:
     subscription_status_listener: 'Optional[SubscriptionStatusListener]' = None
     incoming_publish_listener: 'Optional[IncomingPublishListener]' = None
 
-    def validate(self):
+    def validate(self) -> None:
         """
         Stringently type-checks an instance's field values.
         """
@@ -123,7 +124,7 @@ class ResponsePath:
     topic: str
     correlation_token_json_path: 'Optional[str]' = None
 
-    def validate(self):
+    def validate(self) -> None:
         """
         Stringently type-checks an instance's field values.
         """
@@ -149,7 +150,7 @@ class RequestOptions:
     payload: bytes
     correlation_token: 'Optional[str]' = None
 
-    def validate(self):
+    def validate(self) -> None:
         """
         Stringently type-checks an instance's field values.
         """
@@ -174,13 +175,14 @@ class ClientOptions:
     Args:
         max_request_response_subscriptions (int):  Maximum number of subscriptions that the client will concurrently use for request-response operations
         max_streaming_subscriptions (int):  Maximum number of subscriptions that the client will concurrently use for streaming operations
-        operation_timeout_in_seconds (Optional[int]):  Duration, in seconds, that a request-response operation will wait for completion before giving up
+        operation_timeout_in_seconds (int): Duration, in seconds, that a request-response
+            operation will wait for completion before giving up.
     """
     max_request_response_subscriptions: int
     max_streaming_subscriptions: int
-    operation_timeout_in_seconds: 'Optional[int]' = 60
+    operation_timeout_in_seconds: int = 60
 
-    def validate(self):
+    def validate(self) -> None:
         """
         Stringently type-checks an instance's field values.
         """
@@ -204,7 +206,7 @@ class Client(NativeResource):
     """
 
     def __init__(self, protocol_client: Union[mqtt5.Client, mqtt.Connection],
-                 client_options: ClientOptions):
+                 client_options: ClientOptions) -> None:
 
         assert isinstance(protocol_client, mqtt5.Client) or isinstance(protocol_client, mqtt.Connection)
         assert isinstance(client_options, ClientOptions)
@@ -217,7 +219,7 @@ class Client(NativeResource):
         else:
             self._binding = _awscrt.mqtt_request_response_client_new_from_311(protocol_client, client_options)
 
-    def make_request(self, options: RequestOptions):
+    def make_request(self, options: RequestOptions) -> 'Future[Response]':
         """
         Initiate an MQTT-based request-response async workflow
 
@@ -230,7 +232,7 @@ class Client(NativeResource):
         """
         options.validate()
 
-        future = Future()
+        future: 'Future[Response]' = Future()
 
         def on_request_complete(error_code, topic, payload):
             if error_code != 0:
@@ -249,7 +251,7 @@ class Client(NativeResource):
 
         return future
 
-    def create_stream(self, options: StreamingOperationOptions):
+    def create_stream(self, options: StreamingOperationOptions) -> 'StreamingOperation':
         """
         Creates a new streaming operation
 
@@ -286,12 +288,12 @@ class StreamingOperation(NativeResource):
     An operation that represents a stream of events broadcast to an MQTT topic
     """
 
-    def __init__(self, binding):
+    def __init__(self, binding: object) -> None:
         super().__init__()
 
         self._binding = binding
 
-    def open(self):
+    def open(self) -> None:
         """
         Triggers the streaming operation to maintain an MQTT subscription for relevant events.  Until a stream is
         opened, no events can be received.

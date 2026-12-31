@@ -65,7 +65,7 @@ class HeaderType(IntEnum):
 
     Transmitted on the wire as 16 bytes"""
 
-    def __format__(self, format_spec):
+    def __format__(self, format_spec: str) -> str:
         # override so formatted string doesn't simply look like an int
         return str(self)
 
@@ -79,7 +79,7 @@ class Header:
     Create a header with one of the Header.from_X() functions.
     """
 
-    def __init__(self, name: str, value: Any, header_type: HeaderType):
+    def __init__(self, name: str, value: Any, header_type: HeaderType) -> None:
         # do not call directly, use Header.from_xyz() methods.
         self._name = name
         self._value = value
@@ -269,13 +269,13 @@ class Header:
         Raises an exception if type is not :attr:`~HeaderType.UUID`"""
         return self._value_as(HeaderType.UUID)
 
-    def __str__(self):
+    def __str__(self) -> str:
         return "{}: {} <{}>".format(
             self._name,
             repr(self._value),
             self._type.name)
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return "{}({}, {}, {})".format(
             self.__class__.__name__,
             repr(self._name),

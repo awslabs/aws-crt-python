@@ -15,7 +15,8 @@ from awscrt.auth import AwsCredentialsProvider, AwsSignatureType, AwsSignedBodyH
 import awscrt.exceptions
 import threading
 from dataclasses import dataclass
-from typing import List, Optional, Tuple, Sequence
+from types import TracebackType
+from typing import Callable, List, Optional, Tuple, Sequence, Type, Union
 from enum import IntEnum
 
 
@@ -33,21 +34,22 @@ class CrossProcessLock(NativeResource):
         lock_scope_name (str): Unique string identifying the caller holding the lock.
     """
 
-    def __init__(self, lock_scope_name):
+    def __init__(self, lock_scope_name: str) -> None:
         super().__init__()
         self._binding = _awscrt.s3_cross_process_lock_new(lock_scope_name)
 
-    def acquire(self):
+    def acquire(self) -> None:
         _awscrt.s3_cross_process_lock_acquire(self._binding)
 
-    def __enter__(self):
+    def __enter__(self) -> 'CrossProcessLock':
         self.acquire()
         return self
 
-    def release(self):
+    def release(self) -> None:
         _awscrt.s3_cross_process_lock_release(self._binding)
 
-    def __exit__(self, exc_type, exc_value, exc_tb):
+    def __exit__(self, exc_type: Optional[Type[BaseException]],
+                 exc_value: Optional[BaseException], exc_tb: Optional[TracebackType]) -> None:
         self.release()
 
 
@@ -435,22 +437,22 @@ class S3Client(NativeResource):
     def __init__(
             self,
             *,
-            bootstrap=None,
-            region,
-            tls_mode=None,
-            signing_config=None,
-            credential_provider=None,
-            tls_connection_options=None,
-            part_size=None,
-            multipart_upload_threshold=None,
-            throughput_target_gbps=None,
-            enable_s3express=False,
-            memory_limit=None,
+            bootstrap: Optional[ClientBootstrap] = None,
+            region: str,
+            tls_mode: Optional[S3RequestTlsMode] = None,
+            signing_config: Optional[AwsSigningConfig] = None,
+            credential_provider: Optional[AwsCredentialsProvider] = None,
+            tls_connection_options: Optional[TlsConnectionOptions] = None,
+            part_size: Optional[int] = None,
+            multipart_upload_threshold: Optional[int] = None,
+            throughput_target_gbps: Optional[float] = None,
+            enable_s3express: Optional[bool] = False,
+            memory_limit: Optional[int] = None,
             network_interface_names: Optional[Sequence[str]] = None,
             fio_options: Optional['S3FileIoOptions'] = None,
             max_active_connections_override: Optional[int] = None,
             retry_config: Optional[S3RetryConfig] = None,
-            connect_timeout_ms: Optional[int] = None):
+            connect_timeout_ms: Optional[int] = None) -> None:
         assert isinstance(bootstrap, ClientBootstrap) or bootstrap is None
         assert isinstance(region, str)
         assert isinstance(signing_config, AwsSigningConfig) or signing_config is None
@@ -480,7 +482,7 @@ class S3Client(NativeResource):
             shutdown_event.set()
 
         self._region = region
-        self.shutdown_event = shutdown_event
+        self.shutdown_event: threading.Event = shutdown_event
 
         if not bootstrap:
             bootstrap = ClientBootstrap.get_or_create_static_default()
@@ -493,7 +495,7 @@ class S3Client(NativeResource):
 
         # C layer uses 0 to indicate defaults
         if tls_mode is None:
-            tls_mode = 0
+            tls_mode = S3RequestTlsMode.ENABLED
         if part_size is None:
             part_size = 0
         if multipart_upload_threshold is None:
@@ -517,7 +519,7 @@ class S3Client(NativeResource):
 
         fio_options_set = False
         should_stream = False
-        disk_throughput_gbps = 0.0
+        disk_throughput_gbps: Optional[float] = 0.0
         direct_io = False
         if fio_options is not None:
             fio_options_set = True
@@ -557,22 +559,22 @@ class S3Client(NativeResource):
     def make_request(
             self,
             *,
-            type,
-            request,
-            operation_name=None,
-            recv_filepath=None,
-            send_filepath=None,
-            signing_config=None,
-            credential_provider=None,
-            checksum_config=None,
-            part_size=None,
-            multipart_upload_threshold=None,
-            fio_options=None,
-            max_active_connections_override=None,
-            on_headers=None,
-            on_body=None,
-            on_done=None,
-            on_progress=None):
+            type: S3RequestType,
+            request: HttpRequest,
+            operation_name: Optional[str] = None,
+            recv_filepath: Optional[str] = None,
+            send_filepath: Optional[str] = None,
+            signing_config: Optional[AwsSigningConfig] = None,
+            credential_provider: Optional[AwsCredentialsProvider] = None,
+            checksum_config: Optional[S3ChecksumConfig] = None,
+            part_size: Optional[int] = None,
+            multipart_upload_threshold: Optional[int] = None,
+            fio_options: Optional[S3FileIoOptions] = None,
+            max_active_connections_override: Optional[int] = None,
+            on_headers: Optional[Callable[..., None]] = None,
+            on_body: Optional[Callable[..., None]] = None,
+            on_done: Optional[Callable[..., None]] = None,
+            on_progress: Optional[Callable[..., None]] = None) -> 'S3Request':
         """Create the Request to the the S3 server,
         :attr:`~S3RequestType.GET_OBJECT`/:attr:`~S3RequestType.PUT_OBJECT` requests are split it into multi-part
         requests under the hood for acceleration.
@@ -772,24 +774,24 @@ class S3Request(NativeResource):
     def __init__(
             self,
             *,
-            client,
-            type,
-            request,
-            operation_name=None,
-            recv_filepath=None,
-            send_filepath=None,
-            signing_config=None,
-            credential_provider=None,
-            checksum_config=None,
-            part_size=None,
-            multipart_upload_threshold=None,
-            fio_options=None,
-            max_active_connections_override=None,
-            on_headers=None,
-            on_body=None,
-            on_done=None,
-            on_progress=None,
-            region=None):
+            client: S3Client,
+            type: S3RequestType,
+            request: HttpRequest,
+            operation_name: Optional[str] = None,
+            recv_filepath: Optional[str] = None,
+            send_filepath: Optional[str] = None,
+            signing_config: Optional[AwsSigningConfig] = None,
+            credential_provider: Optional[AwsCredentialsProvider] = None,
+            checksum_config: Optional[S3ChecksumConfig] = None,
+            part_size: Optional[int] = None,
+            multipart_upload_threshold: Optional[int] = None,
+            fio_options: Optional[S3FileIoOptions] = None,
+            max_active_connections_override: Optional[int] = None,
+            on_headers: Optional[Callable[..., None]] = None,
+            on_body: Optional[Callable[..., None]] = None,
+            on_done: Optional[Callable[..., None]] = None,
+            on_progress: Optional[Callable[..., None]] = None,
+            region: Optional[str] = None) -> None:
         assert isinstance(client, S3Client)
         assert isinstance(request, HttpRequest)
         assert callable(on_headers) or on_headers is None
@@ -805,8 +807,8 @@ class S3Request(NativeResource):
 
         super().__init__()
 
-        self._finished_future = Future()
-        self.shutdown_event = threading.Event()
+        self._finished_future: 'Future[None]' = Future()
+        self.shutdown_event: threading.Event = threading.Event()
 
         # C layer uses 0 to indicate defaults
         if part_size is None:
@@ -832,7 +834,7 @@ class S3Request(NativeResource):
                 response_validation_mode = checksum_config.response_validation_mode.value
         fio_options_set = False
         should_stream = False
-        disk_throughput_gbps = 0.0
+        disk_throughput_gbps: Optional[float] = 0.0
         direct_io = False
         if fio_options is not None:
             fio_options_set = True
@@ -880,10 +882,10 @@ class S3Request(NativeResource):
             s3_request_core)
 
     @property
-    def finished_future(self):
+    def finished_future(self) -> 'Future[None]':
         return self._finished_future
 
-    def cancel(self):
+    def cancel(self) -> None:
         _awscrt.s3_meta_request_cancel(self)
 
 
@@ -912,8 +914,8 @@ class S3ResponseError(awscrt.exceptions.AwsCrtError):
                  code: int,
                  name: str,
                  message: str,
-                 status_code: List[Tuple[str, str]] = None,
-                 headers: List[Tuple[str, str]] = None,
+                 status_code: Optional[int] = None,
+                 headers: Optional[List[Tuple[str, str]]] = None,
                  body: Optional[bytes] = None,
                  operation_name: Optional[str] = None):
         super().__init__(code, name, message)
@@ -1046,7 +1048,8 @@ class _S3RequestCore:
             self._on_progress_cb(progress)
 
 
-def create_default_s3_signing_config(*, region: str, credential_provider: AwsCredentialsProvider, **kwargs):
+def create_default_s3_signing_config(*, region: str, credential_provider: AwsCredentialsProvider,
+                                     **kwargs: object) -> AwsSigningConfig:
     """Create a default `AwsSigningConfig` for S3 service.
 
         Attributes:
@@ -1073,7 +1076,7 @@ def create_default_s3_signing_config(*, region: str, credential_provider: AwsCre
     )
 
 
-def get_ec2_instance_type():
+def get_ec2_instance_type() -> Optional[str]:
     """
         First this function will check it's running on EC2 via. attempting to read DMI info to avoid making IMDS calls.
 
@@ -1091,7 +1094,7 @@ def get_ec2_instance_type():
     return _awscrt.s3_get_ec2_instance_type()
 
 
-def is_optimized_for_system():
+def is_optimized_for_system() -> bool:
     """
         Returns:
             true if the current build of this module has an optimized configuration
@@ -1100,7 +1103,7 @@ def is_optimized_for_system():
     return _awscrt.s3_is_crt_s3_optimized_for_system()
 
 
-def get_optimized_platforms():
+def get_optimized_platforms() -> List[str]:
     """
     Returns:
         A list[str] of platform identifiers, such as EC2 instance types, for which S3 client is pre-optimized

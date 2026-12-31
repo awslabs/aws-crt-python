@@ -13,7 +13,7 @@ from awscrt import NativeResource
 import awscrt.exceptions
 from awscrt.io import ClientBootstrap, InputStream, TlsConnectionOptions, SocketOptions
 from enum import IntEnum
-from typing import List, Tuple, Dict, Optional, Union, Iterator, Callable, Any
+from typing import List, Tuple, Dict, Optional, Union, Iterator, Callable, Any, cast
 
 
 class HttpVersion(IntEnum):
@@ -87,14 +87,16 @@ class Http2Setting:
 class HttpConnectionBase(NativeResource):
     """Base for HTTP connection classes."""
 
+    _version: HttpVersion
+
     __slots__ = ('_shutdown_future', '_version')
 
     def __init__(self) -> None:
         super().__init__()
-        self._shutdown_future = Future()
+        self._shutdown_future: 'Future[None]' = Future()
 
     @property
-    def shutdown_future(self) -> "concurrent.futures.Future":
+    def shutdown_future(self) -> 'Future[None]':
         """
         concurrent.futures.Future: Completes when this connection has finished shutting down.
         Future will contain a result of None, or an exception indicating why shutdown occurred.
@@ -118,6 +120,9 @@ class HttpConnectionBase(NativeResource):
 
 
 class HttpClientConnectionBase(HttpConnectionBase):
+    _host_name: str
+    _port: int
+
     __slots__ = ('_host_name', '_port')
 
     @staticmethod
@@ -137,7 +142,7 @@ class HttpClientConnectionBase(HttpConnectionBase):
             read_buffer_capacity: Optional[int] = None,
             conn_manual_window_management: bool = False,
             conn_window_size_threshold: Optional[int] = None,
-            stream_window_size_threshold: Optional[int] = None) -> "concurrent.futures.Future":
+            stream_window_size_threshold: Optional[int] = None) -> "Future[HttpClientConnectionBase]":
         """
         Initialize the generic part of the HttpClientConnection class.
         """
@@ -149,7 +154,7 @@ class HttpClientConnectionBase(HttpConnectionBase):
         assert isinstance(proxy_options, HttpProxyOptions) or proxy_options is None
         assert not manual_window_management or initial_window_size is not None
 
-        future = Future()
+        future: 'Future[HttpClientConnectionBase]' = Future()
 
         try:
             if not socket_options:
@@ -219,7 +224,7 @@ class HttpClientConnection(HttpClientConnectionBase):
             proxy_options: Optional['HttpProxyOptions'] = None,
             manual_window_management: bool = False,
             initial_window_size: Optional[int] = None,
-            read_buffer_capacity: Optional[int] = None) -> "concurrent.futures.Future":
+            read_buffer_capacity: Optional[int] = None) -> 'Future[Union[HttpClientConnection, Http2ClientConnection]]':
         """
         Asynchronously establish a new HttpClientConnection.
 
@@ -264,10 +269,10 @@ class HttpClientConnection(HttpClientConnectionBase):
 
         Returns:
             concurrent.futures.Future: A Future which completes when connection succeeds or fails.
-            If successful, the Future will contain a new :class:`HttpClientConnection`.
+            If successful, the Future contains an HTTP/1.1 or HTTP/2 connection, depending on the negotiated protocol.
             Otherwise, it will contain an exception.
         """
-        return cls._generic_new(
+        return cast("Future[Union[HttpClientConnection, Http2ClientConnection]]", cls._generic_new(
             host_name,
             port,
             bootstrap,
@@ -276,7 +281,7 @@ class HttpClientConnection(HttpClientConnectionBase):
             proxy_options,
             manual_window_management=manual_window_management,
             initial_window_size=initial_window_size,
-            read_buffer_capacity=read_buffer_capacity)
+            read_buffer_capacity=read_buffer_capacity))
 
     def request(self,
                 request: 'HttpRequest',
@@ -325,7 +330,7 @@ class HttpClientConnection(HttpClientConnectionBase):
         """
         return HttpClientStream(self, request, on_response, on_body)
 
-    def close(self) -> "concurrent.futures.Future":
+    def close(self) -> 'Future[None]':
         """Close the connection.
 
         Shutdown is asynchronous. This call has no effect if the connection is already
@@ -356,7 +361,7 @@ class Http2ClientConnection(HttpClientConnectionBase):
             initial_window_size: Optional[int] = None,
             conn_manual_window_management: bool = False,
             conn_window_size_threshold: Optional[int] = None,
-            stream_window_size_threshold: Optional[int] = None) -> "concurrent.futures.Future":
+            stream_window_size_threshold: Optional[int] = None) -> 'Future[Http2ClientConnection]':
         """
         Asynchronously establish an HTTP/2 client connection.
         Notes: to set up the connection, the server must support HTTP/2 and TlsConnectionOptions
@@ -396,7 +401,7 @@ class Http2ClientConnection(HttpClientConnectionBase):
                 this threshold, WINDOW_UPDATE frames are batched. When it drops below, the update is sent.
                 Default is half of `initial_window_size`.
         """
-        return cls._generic_new(
+        return cast("Future[Http2ClientConnection]", cls._generic_new(
             host_name,
             port,
             bootstrap,
@@ -410,7 +415,7 @@ class Http2ClientConnection(HttpClientConnectionBase):
             initial_window_size=initial_window_size,
             conn_manual_window_management=conn_manual_window_management,
             conn_window_size_threshold=conn_window_size_threshold,
-            stream_window_size_threshold=stream_window_size_threshold)
+            stream_window_size_threshold=stream_window_size_threshold))
 
     def request(self,
                 request: 'HttpRequest',
@@ -458,7 +463,7 @@ class Http2ClientConnection(HttpClientConnectionBase):
         """
         return Http2ClientStream(self, request, on_response, on_body, manual_write)
 
-    def close(self) -> "concurrent.futures.Future":
+    def close(self) -> 'Future[None]':
         """Close the connection.
 
         Shutdown is asynchronous. This call has no effect if the connection is already
@@ -490,10 +495,10 @@ class HttpStreamBase(NativeResource):
     """
     __slots__ = ('_connection', '_completion_future', '_on_body_cb')
 
-    def __init__(self, connection, on_body: Optional[Callable[..., None]] = None) -> None:
+    def __init__(self, connection: HttpConnectionBase, on_body: Optional[Callable[..., None]] = None) -> None:
         super().__init__()
         self._connection = connection
-        self._completion_future = Future()
+        self._completion_future: 'Future[int]' = Future()
         self._on_body_cb: Optional[Callable[..., None]] = on_body
 
     @property
@@ -501,7 +506,7 @@ class HttpStreamBase(NativeResource):
         return self._connection
 
     @property
-    def completion_future(self) -> "concurrent.futures.Future":
+    def completion_future(self) -> 'Future[int]':
         return self._completion_future
 
     def _on_body(self, chunk: bytes) -> None:
@@ -565,7 +570,7 @@ class HttpClientStreamBase(HttpStreamBase):
         self._request = None  # type: ignore
 
         if error_code == 0:
-            self._completion_future.set_result(self._response_status_code)
+            self._completion_future.set_result(cast(int, self._response_status_code))
         else:
             self._completion_future.set_exception(awscrt.exceptions.from_code(error_code))
 
@@ -624,16 +629,16 @@ class Http2ClientStream(HttpClientStreamBase):
     __slots__ = ('_remote_end_stream_future',)
 
     def __init__(self,
-                 connection: HttpClientConnection,
+                 connection: Http2ClientConnection,
                  request: 'HttpRequest',
                  on_response: Optional[Callable[..., None]] = None,
                  on_body: Optional[Callable[..., None]] = None,
                  manual_write: bool = False) -> None:
-        self._remote_end_stream_future = Future()
+        self._remote_end_stream_future: 'Future[None]' = Future()
         self._init_common(connection, request, on_response, on_body, manual_write)
 
     @property
-    def remote_end_stream_future(self) -> "concurrent.futures.Future":
+    def remote_end_stream_future(self) -> 'Future[None]':
         """
         concurrent.futures.Future: Future that completes when the remote peer has finished
         sending (HTTP/2 only). This occurs when the server sends an END_STREAM flag.
@@ -668,7 +673,7 @@ class Http2ClientStream(HttpClientStreamBase):
                 RuntimeError("Stream completed without receiving remote END_STREAM"))
 
         if error_code == 0:
-            self._completion_future.set_result(self._response_status_code)
+            self._completion_future.set_result(cast(int, self._response_status_code))
         else:
             self._completion_future.set_exception(awscrt.exceptions.from_code(error_code))
 
@@ -682,7 +687,7 @@ class Http2ClientStream(HttpClientStreamBase):
 
     def write_data(self,
                    data_stream: Union[InputStream, Any],
-                   end_stream: bool = False) -> "concurrent.futures.Future":
+                   end_stream: bool = False) -> 'Future[None]':
         """Write a chunk of data to the request body stream.
 
         This method is only available when the stream was created with
@@ -702,7 +707,7 @@ class Http2ClientStream(HttpClientStreamBase):
             concurrent.futures.Future: Future that completes when the write operation
                 is done. The future will contain None on success, or an exception on failure.
         """
-        future = Future()
+        future: 'Future[None]' = Future()
         body_stream = InputStream.wrap(data_stream, allow_none=True)
 
         def on_write_complete(error_code: int) -> None:
@@ -1054,11 +1059,11 @@ class _HttpClientConnectionCore:
             port: int,
             bootstrap: Optional[ClientBootstrap] = None,
             tls_connection_options: Optional[TlsConnectionOptions] = None,
-            connect_future: Optional[Future] = None,
+            connect_future: Optional['Future[HttpClientConnectionBase]'] = None,
             expected_version: Optional[HttpVersion] = None,
             on_remote_settings_changed: Optional[Callable[[List[Http2Setting]], None]] = None,
             asyncio_connection=False) -> None:
-        self._shutdown_future = None
+        self._shutdown_future: Optional['Future[None]'] = None
         self._host_name = host_name
         self._port = port
         self._bootstrap = bootstrap
@@ -1079,6 +1084,7 @@ class _HttpClientConnectionCore:
             # AWS_ERROR_HTTP_UNSUPPORTED_PROTOCOL
             self._connect_future.set_exception(awscrt.exceptions.from_code(2060))
             return
+        connection: HttpClientConnectionBase
         if self._asyncio_connection:
             # Import is done here to avoid circular import issues
             from awscrt.aio.http import AIOHttpClientConnection, AIOHttp2ClientConnection

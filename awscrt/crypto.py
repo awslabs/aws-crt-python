@@ -9,58 +9,58 @@ from enum import IntEnum
 
 class Hash:
 
-    def __init__(self, native_handle):
+    def __init__(self, native_handle: object) -> None:
         """
         don't call me, I'm private
         """
         self._hash = native_handle
 
     @staticmethod
-    def sha1_new():
+    def sha1_new() -> 'Hash':
         """
         Creates a new instance of Hash, using the sha1 algorithm
         """
         return Hash(native_handle=_awscrt.sha1_new())
 
     @staticmethod
-    def sha256_new():
+    def sha256_new() -> 'Hash':
         """
         Creates a new instance of Hash, using the sha256 algorithm
         """
         return Hash(native_handle=_awscrt.sha256_new())
 
     @staticmethod
-    def md5_new():
+    def md5_new() -> 'Hash':
         """
         Creates a new instance of Hash, using the md5 algorithm.
         """
         return Hash(native_handle=_awscrt.md5_new())
 
-    def update(self, to_hash):
+    def update(self, to_hash: Union[str, bytes]) -> None:
         _awscrt.hash_update(self._hash, to_hash)
 
-    def digest(self, truncate_to=0):
+    def digest(self, truncate_to: int = 0) -> bytes:
         return _awscrt.hash_digest(self._hash, truncate_to)
 
 
 class HMAC:
-    def __init__(self, native_handle):
+    def __init__(self, native_handle: object) -> None:
         """
         don't call me, I'm private
         """
         self._hmac = native_handle
 
     @staticmethod
-    def sha256_hmac_new(secret_key):
+    def sha256_hmac_new(secret_key: Union[str, bytes]) -> 'HMAC':
         """
         Creates a new instance of HMAC, using SHA256 HMAC as the algorithm and secret_key as the secret
         """
         return HMAC(native_handle=_awscrt.sha256_hmac_new(secret_key))
 
-    def update(self, to_hmac):
+    def update(self, to_hmac: Union[str, bytes]) -> None:
         _awscrt.hmac_update(self._hmac, to_hmac)
 
-    def digest(self, truncate_to=0):
+    def digest(self, truncate_to: int = 0) -> bytes:
         return _awscrt.hmac_digest(self._hmac, truncate_to)
 
 
@@ -103,7 +103,7 @@ class RSASignatureAlgorithm(IntEnum):
 
 
 class RSA(NativeResource):
-    def __init__(self, binding):
+    def __init__(self, binding: object) -> None:
         super().__init__()
         self._binding = binding
 
@@ -188,7 +188,7 @@ class ED25519ExportFormat(IntEnum):
 
 
 class ED25519(NativeResource):
-    def __init__(self, binding):
+    def __init__(self, binding: object) -> None:
         super().__init__()
         self._binding = binding
 
@@ -256,7 +256,7 @@ class ECPublicCoords(NamedTuple):
 
 
 class EC(NativeResource):
-    def __init__(self, binding):
+    def __init__(self, binding: object) -> None:
         super().__init__()
         self._binding = binding
 

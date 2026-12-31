@@ -13,7 +13,7 @@ from awscrt.io import ClientBootstrap, ClientTlsContext
 from concurrent.futures import Future
 import datetime
 from enum import IntEnum
-from typing import Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Optional, Sequence, Tuple, cast
 
 
 class AwsCredentials(NativeResource):
@@ -47,7 +47,9 @@ class AwsCredentials(NativeResource):
     # C layer uses UINT64_MAX as timestamp for non-expiring credentials
     _NONEXPIRING_TIMESTAMP = 0xFFFFFFFFFFFFFFFF
 
-    def __init__(self, access_key_id, secret_access_key, session_token=None, expiration=None):
+    def __init__(self, access_key_id: str, secret_access_key: str,
+                 session_token: Optional[str] = None,
+                 expiration: Optional[datetime.datetime] = None) -> None:
         assert isinstance(access_key_id, str)
         assert isinstance(secret_access_key, str)
         assert isinstance(session_token, str) or session_token is None
@@ -76,19 +78,19 @@ class AwsCredentials(NativeResource):
         return credentials
 
     @property
-    def access_key_id(self):
+    def access_key_id(self) -> str:
         return _awscrt.credentials_access_key_id(self._binding)
 
     @property
-    def secret_access_key(self):
+    def secret_access_key(self) -> str:
         return _awscrt.credentials_secret_access_key(self._binding)
 
     @property
-    def session_token(self):
+    def session_token(self) -> Optional[str]:
         return _awscrt.credentials_session_token(self._binding)
 
     @property
-    def expiration(self):
+    def expiration(self) -> Optional[datetime.datetime]:
         timestamp = _awscrt.credentials_expiration_timestamp_seconds(self._binding)
         # C layer uses large int as timestamp for non-expiring credentials
         if timestamp == self._NONEXPIRING_TIMESTAMP:
@@ -96,7 +98,7 @@ class AwsCredentials(NativeResource):
         else:
             return datetime.datetime.fromtimestamp(timestamp, tz=datetime.timezone.utc)
 
-    def __deepcopy__(self, memo):
+    def __deepcopy__(self, memo: Dict[int, object]) -> 'AwsCredentials':
         # AwsCredentials is immutable, so just return self.
         return self
 
@@ -121,12 +123,12 @@ class AwsCredentialsProvider(AwsCredentialsProviderBase):
     """
     __slots__ = ()
 
-    def __init__(self, binding):
+    def __init__(self, binding: object) -> None:
         super().__init__()
         self._binding = binding
 
     @classmethod
-    def new_default_chain(cls, client_bootstrap=None):
+    def new_default_chain(cls, client_bootstrap: Optional[ClientBootstrap] = None) -> 'AwsCredentialsProvider':
         """
         Create the default provider chain used by most AWS SDKs.
 
@@ -153,7 +155,8 @@ class AwsCredentialsProvider(AwsCredentialsProviderBase):
         return cls(binding)
 
     @classmethod
-    def new_static(cls, access_key_id, secret_access_key, session_token=None):
+    def new_static(cls, access_key_id: str, secret_access_key: str,
+                   session_token: Optional[str] = None) -> 'AwsCredentialsProvider':
         """
         Create a simple provider that just returns a fixed set of credentials.
 
@@ -175,10 +178,10 @@ class AwsCredentialsProvider(AwsCredentialsProviderBase):
     @classmethod
     def new_profile(
             cls,
-            client_bootstrap=None,
-            profile_name=None,
-            config_filepath=None,
-            credentials_filepath=None):
+            client_bootstrap: Optional[ClientBootstrap] = None,
+            profile_name: Optional[str] = None,
+            config_filepath: Optional[str] = None,
+            credentials_filepath: Optional[str] = None) -> 'AwsCredentialsProvider':
         """
         Creates a provider that sources credentials from key-value profiles
         loaded from the aws credentials file.
@@ -215,7 +218,7 @@ class AwsCredentialsProvider(AwsCredentialsProviderBase):
         return cls(binding)
 
     @classmethod
-    def new_process(cls, profile_to_use=None):
+    def new_process(cls, profile_to_use: Optional[str] = None) -> 'AwsCredentialsProvider':
         """
         Creates a provider that sources credentials from running an external command or process.
 
@@ -253,7 +256,7 @@ class AwsCredentialsProvider(AwsCredentialsProviderBase):
         return cls(binding)
 
     @classmethod
-    def new_environment(cls):
+    def new_environment(cls) -> 'AwsCredentialsProvider':
         """
         Creates a provider that returns credentials sourced from environment variables.
 
@@ -269,7 +272,7 @@ class AwsCredentialsProvider(AwsCredentialsProviderBase):
         return cls(binding)
 
     @classmethod
-    def new_chain(cls, providers):
+    def new_chain(cls, providers: 'Sequence[AwsCredentialsProvider]') -> 'AwsCredentialsProvider':
         """
         Creates a provider that sources credentials from an ordered sequence of providers.
 
@@ -288,7 +291,7 @@ class AwsCredentialsProvider(AwsCredentialsProviderBase):
         return cls(binding)
 
     @classmethod
-    def new_delegate(cls, get_credentials):
+    def new_delegate(cls, get_credentials: Callable[[], AwsCredentials]) -> 'AwsCredentialsProvider':
         """
         Creates a provider that sources credentials from a custom
         synchronous callback.
@@ -313,11 +316,11 @@ class AwsCredentialsProvider(AwsCredentialsProviderBase):
             *,
             endpoint: str,
             identity: str,
-            tls_ctx: awscrt.io.ClientTlsContext,
+            tls_ctx: ClientTlsContext,
             logins: Optional[Sequence[Tuple[str, str]]] = None,
             custom_role_arn: Optional[str] = None,
             client_bootstrap: Optional[ClientBootstrap] = None,
-            http_proxy_options: Optional[HttpProxyOptions] = None):
+            http_proxy_options: Optional[HttpProxyOptions] = None) -> 'AwsCredentialsProvider':
         """
         Creates a provider that sources credentials from the AWS Cognito Identity service.
 
@@ -371,9 +374,9 @@ class AwsCredentialsProvider(AwsCredentialsProviderBase):
             endpoint: str,
             thing_name: str,
             role_alias: str,
-            tls_ctx: awscrt.io.ClientTlsContext,
+            tls_ctx: ClientTlsContext,
             client_bootstrap: Optional[ClientBootstrap] = None,
-            http_proxy_options: Optional[HttpProxyOptions] = None):
+            http_proxy_options: Optional[HttpProxyOptions] = None) -> 'AwsCredentialsProvider':
         """
         Creates a provider that sources credentials from IoT's X509 credentials service.
 
@@ -416,7 +419,7 @@ class AwsCredentialsProvider(AwsCredentialsProviderBase):
             http_proxy_options)
         return cls(binding)
 
-    def get_credentials(self):
+    def get_credentials(self) -> 'Future[AwsCredentials]':
         """
         Asynchronously fetch AwsCredentials.
 
@@ -425,7 +428,7 @@ class AwsCredentialsProvider(AwsCredentialsProviderBase):
             :class:`AwsCredentials` (or an exception) when the operation completes.
             The operation may complete on a different thread.
         """
-        future = Future()
+        future: 'Future[AwsCredentials]' = Future()
 
         def _on_complete(error_code, binding):
             try:
@@ -598,20 +601,20 @@ class AwsSigningConfig(NativeResource):
     )
 
     def __init__(self,
-                 algorithm=AwsSigningAlgorithm.V4,
-                 signature_type=AwsSignatureType.HTTP_REQUEST_HEADERS,
-                 credentials_provider=None,
-                 region="",
-                 service="",
-                 date=None,
-                 should_sign_header=None,
-                 use_double_uri_encode=True,
-                 should_normalize_uri_path=True,
-                 signed_body_value=None,
-                 signed_body_header_type=AwsSignedBodyHeaderType.NONE,
-                 expiration_in_seconds=None,
-                 omit_session_token=False,
-                 ):
+                 algorithm: AwsSigningAlgorithm = AwsSigningAlgorithm.V4,
+                 signature_type: AwsSignatureType = AwsSignatureType.HTTP_REQUEST_HEADERS,
+                 credentials_provider: Optional[AwsCredentialsProvider] = None,
+                 region: str = "",
+                 service: str = "",
+                 date: Optional[datetime.datetime] = None,
+                 should_sign_header: Optional[Callable[[str], bool]] = None,
+                 use_double_uri_encode: bool = True,
+                 should_normalize_uri_path: bool = True,
+                 signed_body_value: Optional[str] = None,
+                 signed_body_header_type: AwsSignedBodyHeaderType = AwsSignedBodyHeaderType.NONE,
+                 expiration_in_seconds: Optional[int] = None,
+                 omit_session_token: bool = False,
+                 ) -> None:
 
         assert isinstance(algorithm, AwsSigningAlgorithm)
         assert isinstance(signature_type, AwsSignatureType)
@@ -632,11 +635,11 @@ class AwsSigningConfig(NativeResource):
 
         self._priv_should_sign_cb = should_sign_header
 
+        should_sign_header_wrapper: Optional[Callable[..., bool]] = None
         if should_sign_header is not None:
-            def should_sign_header_wrapper(name):
+            def _wrapper(name):
                 return should_sign_header(name=name)
-        else:
-            should_sign_header_wrapper = None
+            should_sign_header_wrapper = _wrapper
 
         if expiration_in_seconds is None:
             # C layer uses 0 to indicate None
@@ -658,26 +661,26 @@ class AwsSigningConfig(NativeResource):
             expiration_in_seconds,
             omit_session_token)
 
-    def replace(self, **kwargs):
+    def replace(self, **kwargs: object) -> 'AwsSigningConfig':
         """
         Return an AwsSigningConfig with the same attributes, except for those
         attributes given new values by whichever keyword arguments are specified.
         """
         args = {x: kwargs.get(x, getattr(self, x)) for x in AwsSigningConfig._attributes}
-        return AwsSigningConfig(**args)
+        return AwsSigningConfig(**cast(Dict[str, Any], args))
 
     @property
-    def algorithm(self):
+    def algorithm(self) -> AwsSigningAlgorithm:
         """AwsSigningAlgorithm: Which signing algorithm to use"""
         return AwsSigningAlgorithm(_awscrt.signing_config_get_algorithm(self._binding))
 
     @property
-    def signature_type(self):
+    def signature_type(self) -> AwsSignatureType:
         """AwsSignatureType: Which sort of signature should be computed from the signable."""
         return AwsSignatureType(_awscrt.signing_config_get_signature_type(self._binding))
 
     @property
-    def credentials_provider(self):
+    def credentials_provider(self) -> Optional[AwsCredentialsProvider]:
         """
         AwsCredentialsProvider: Credentials provider to fetch signing credentials with.
         If the algorithm is :attr:`AwsSigningAlgorithm.V4_ASYMMETRIC`, ECC-based credentials will be derived
@@ -686,7 +689,7 @@ class AwsSigningConfig(NativeResource):
         return _awscrt.signing_config_get_credentials_provider(self._binding)
 
     @property
-    def region(self):
+    def region(self) -> str:
         """
         str: If signing algorithm is :attr:`AwsSigningAlgorithm.V4`, the region to sign against.
         If the algorithm is :attr:`AwsSigningAlgorithm.V4_ASYMMETRIC`, the value of the
@@ -695,12 +698,12 @@ class AwsSigningConfig(NativeResource):
         return _awscrt.signing_config_get_region(self._binding)
 
     @property
-    def service(self):
+    def service(self) -> str:
         """str: Name of service to sign a request for"""
         return _awscrt.signing_config_get_service(self._binding)
 
     @property
-    def date(self):
+    def date(self) -> datetime.datetime:
         """
         datetime.datetime: Date and time to use during the signing process.
 
@@ -712,7 +715,7 @@ class AwsSigningConfig(NativeResource):
         return _awscrt.signing_config_get_date(self._binding)
 
     @property
-    def should_sign_header(self):
+    def should_sign_header(self) -> Optional[Callable[[str], bool]]:
         """
         Optional[Callable[[str], bool]]: Optional function to control which
         headers are a part of the canonical request.
@@ -727,7 +730,7 @@ class AwsSigningConfig(NativeResource):
         return self._priv_should_sign_cb
 
     @property
-    def use_double_uri_encode(self):
+    def use_double_uri_encode(self) -> bool:
         """
         bool: Whether to double-encode the resource path when constructing
         the canonical request (assuming the path is already encoded).
@@ -737,7 +740,7 @@ class AwsSigningConfig(NativeResource):
         return _awscrt.signing_config_get_use_double_uri_encode(self._binding)
 
     @property
-    def should_normalize_uri_path(self):
+    def should_normalize_uri_path(self) -> bool:
         """
         bool: Whether the resource paths are normalized when building the
         canonical request.
@@ -745,7 +748,7 @@ class AwsSigningConfig(NativeResource):
         return _awscrt.signing_config_get_should_normalize_uri_path(self._binding)
 
     @property
-    def signed_body_value(self):
+    def signed_body_value(self) -> Optional[str]:
         """
         Optional[str]: What to use as the canonical request's body value.
         If `None` is set (the default), a value will be calculated from
@@ -757,7 +760,7 @@ class AwsSigningConfig(NativeResource):
         return _awscrt.signing_config_get_signed_body_value(self._binding)
 
     @property
-    def signed_body_header_type(self):
+    def signed_body_header_type(self) -> AwsSignedBodyHeaderType:
         """
         AwsSignedBodyHeaderType: Controls if signing adds a header containing
         the canonical request's signed body value.
@@ -765,7 +768,7 @@ class AwsSigningConfig(NativeResource):
         return AwsSignedBodyHeaderType(_awscrt.signing_config_get_signed_body_header_type(self._binding))
 
     @property
-    def expiration_in_seconds(self):
+    def expiration_in_seconds(self) -> Optional[int]:
         """
         Optional[int]: If set, and signature_type is :attr:`AwsSignatureType.HTTP_REQUEST_QUERY_PARAMS`,
         then signing will add "X-Amz-Expires" to the query string, equal to the
@@ -776,7 +779,7 @@ class AwsSigningConfig(NativeResource):
         return None if expiration == 0 else expiration
 
     @property
-    def omit_session_token(self):
+    def omit_session_token(self) -> bool:
         """
         bool: Whether the "X-Amz-Security-Token" query param is omitted
         from the canonical request. This should be False for most services.
@@ -784,7 +787,7 @@ class AwsSigningConfig(NativeResource):
         return _awscrt.signing_config_get_omit_session_token(self._binding)
 
 
-def aws_sign_request(http_request, signing_config):
+def aws_sign_request(http_request: HttpRequest, signing_config: AwsSigningConfig) -> 'Future[HttpRequest]':
     """
     Perform AWS HTTP request signing.
 
@@ -821,7 +824,7 @@ def aws_sign_request(http_request, signing_config):
     assert isinstance(http_request, HttpRequest)
     assert isinstance(signing_config, AwsSigningConfig)
 
-    future = Future()
+    future: 'Future[HttpRequest]' = Future()
 
     def _on_complete(error_code):
         try:

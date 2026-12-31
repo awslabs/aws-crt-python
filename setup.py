@@ -766,6 +766,7 @@ setuptools.setup(
     version=_load_version(),
     # Note: find_packages() without extra args will end up installing test/
     packages=setuptools.find_packages(include=['awscrt*']),
+    package_data={'awscrt': ['py.typed']},
     ext_modules=[awscrt_ext()],
     cmdclass={'build_ext': awscrt_build_ext, "bdist_wheel": bdist_wheel_abi3},
 )

@@ -11,11 +11,10 @@ from awscrt import NativeResource
 import awscrt.exceptions
 from awscrt.eventstream import Header
 from awscrt.io import ClientBootstrap, SocketOptions, TlsConnectionOptions
-from collections.abc import Callable
 from concurrent.futures import Future
 from enum import IntEnum
 from functools import partial
-from typing import Optional, Sequence, Union
+from typing import Callable, Optional, Sequence, Union
 
 __all__ = [
     'MessageType',
@@ -64,7 +63,7 @@ class MessageType(IntEnum):
     INTERNAL_ERROR = 7
     """Internal error"""
 
-    def __format__(self, format_spec):
+    def __format__(self, format_spec: str) -> str:
         # override so formatted string doesn't simply look like an int
         return str(self)
 
@@ -94,7 +93,7 @@ class MessageFlag:
     The sender will close their connection after the message is written to the wire.
     The receiver will close their connection after delivering the message to the user."""
 
-    def __format__(self, format_spec):
+    def __format__(self, format_spec: str) -> str:
         # override so formatted string doesn't simply look like an int
         return str(self)
 
@@ -108,7 +107,8 @@ class ClientConnectionHandler(ABC):
     """
 
     @abstractmethod
-    def on_connection_setup(self, connection, error, **kwargs) -> None:
+    def on_connection_setup(self, connection: 'Optional[ClientConnection]',
+                            error: Optional[BaseException], **kwargs: object) -> None:
         """Invoked upon completion of the setup attempt.
 
         If setup was successful, the connection is provided to the user.
@@ -134,7 +134,7 @@ class ClientConnectionHandler(ABC):
         pass
 
     @abstractmethod
-    def on_connection_shutdown(self, reason: Optional[Exception], **kwargs) -> None:
+    def on_connection_shutdown(self, reason: Optional[BaseException], **kwargs: object) -> None:
         """Invoked when the connection finishes shutting down.
 
         This event will not be invoked if connection setup failed.
@@ -154,7 +154,7 @@ class ClientConnectionHandler(ABC):
             payload: bytes,
             message_type: MessageType,
             flags: int,
-            **kwargs) -> None:
+            **kwargs: object) -> None:
         """Invoked when a message for the connection (stream-id 0) is received.
 
         Args:
@@ -240,14 +240,14 @@ class ClientConnection(NativeResource):
 
     __slots__ = ['host_name', 'port', 'shutdown_future', '_connect_future', '_handler']
 
-    def __init__(self, host_name, port, handler):
+    def __init__(self, host_name: str, port: int, handler: ClientConnectionHandler) -> None:
         # Do no instantiate directly, use static connect method
         super().__init__()
         self.host_name = host_name  # type: str
         self.port = port  # type: int
-        self.shutdown_future = Future()  # type: Future
+        self.shutdown_future: 'Future[None]' = Future()
         self.shutdown_future.set_running_or_notify_cancel()  # prevent cancel
-        self._connect_future = Future()  # type: Future
+        self._connect_future: 'Future[None]' = Future()
         self._connect_future.set_running_or_notify_cancel()  # prevent cancel
         self._handler = handler  # type: ClientConnectionHandler
 
@@ -258,9 +258,9 @@ class ClientConnection(NativeResource):
             handler: ClientConnectionHandler,
             host_name: str,
             port: int,
-            bootstrap: ClientBootstrap = None,
+            bootstrap: Optional[ClientBootstrap] = None,
             socket_options: Optional[SocketOptions] = None,
-            tls_connection_options: Optional[TlsConnectionOptions] = None) -> 'concurrent.futures.Future':
+            tls_connection_options: Optional[TlsConnectionOptions] = None) -> 'Future[None]':
         """Asynchronously establish a new ClientConnection.
 
         Args:
@@ -349,7 +349,7 @@ class ClientConnection(NativeResource):
             message_type=message_type,
             flags=flags)
 
-    def close(self):
+    def close(self) -> 'Future[None]':
         """Close the connection.
 
         Shutdown is asynchronous. This call has no effect if the connection is
@@ -368,7 +368,7 @@ class ClientConnection(NativeResource):
         _awscrt.event_stream_rpc_client_connection_close(self._binding)
         return self.shutdown_future
 
-    def is_open(self):
+    def is_open(self) -> bool:
         """
         Returns:
             bool: True if this connection is open and usable, False otherwise.
@@ -384,7 +384,7 @@ class ClientConnection(NativeResource):
             payload: Optional[Union[bytes, bytearray]] = None,
             message_type: MessageType,
             flags: Optional[int] = None,
-            on_flush: Callable = None) -> 'concurrent.futures.Future':
+            on_flush: Optional[Callable[..., None]] = None) -> 'Future[None]':
         """Send a protocol message.
 
         Protocol messages use stream-id 0.
@@ -421,7 +421,7 @@ class ClientConnection(NativeResource):
             message is successfully written to the wire,
             or an exception if the message fails to send.
         """
-        future = Future()
+        future: 'Future[None]' = Future()
         future.set_running_or_notify_cancel()  # prevent cancel
 
         # native code deals with simplified types
@@ -470,23 +470,23 @@ class ClientContinuation(NativeResource):
             when the continuation has closed.
     """
 
-    def __init__(self, handler, connection):
+    def __init__(self, handler: 'ClientContinuationHandler', connection: ClientConnection) -> None:
         # Do not instantiate directly, use ClientConnection.new_stream()
         super().__init__()
         self._handler = handler
         self.connection = connection  # type: ClientConnection
-        self.closed_future = Future()  # type: Future
+        self.closed_future: 'Future[None]' = Future()
         self.closed_future.set_running_or_notify_cancel()  # prevent cancel
 
     def activate(
             self,
             *,
             operation: str,
-            headers: Sequence[Header] = None,
-            payload: Union[bytes, bytearray] = None,
+            headers: Optional[Sequence[Header]] = None,
+            payload: Optional[Union[bytes, bytearray]] = None,
             message_type: MessageType,
-            flags: int = None,
-            on_flush: Callable = None):
+            flags: Optional[int] = None,
+            on_flush: Optional[Callable[..., None]] = None) -> 'Future[None]':
         """
         Activate the stream by sending its first message.
 
@@ -528,7 +528,7 @@ class ClientContinuation(NativeResource):
             or an exception if the message fails to send.
         """
 
-        flush_future = Future()
+        flush_future: 'Future[None]' = Future()
         flush_future.set_running_or_notify_cancel()  # prevent cancel
 
         # native code deals with simplified types
@@ -552,11 +552,11 @@ class ClientContinuation(NativeResource):
     def send_message(
             self,
             *,
-            headers: Sequence[Header] = None,
-            payload: Union[bytes, bytearray] = None,
+            headers: Optional[Sequence[Header]] = None,
+            payload: Optional[Union[bytes, bytearray]] = None,
             message_type: MessageType,
-            flags: int = None,
-            on_flush: Callable = None) -> 'concurrent.futures.Future':
+            flags: Optional[int] = None,
+            on_flush: Optional[Callable[..., None]] = None) -> 'Future[None]':
         """
         Send a continuation message.
 
@@ -597,7 +597,7 @@ class ClientContinuation(NativeResource):
             message is successfully written to the wire,
             or an exception if the message fails to send.
         """
-        future = Future()
+        future: 'Future[None]' = Future()
         future.set_running_or_notify_cancel()  # prevent cancel
         # native code deals with simplified types
         headers, payload, message_type, flags = _to_binding_msg_args(headers, payload, message_type, flags)
@@ -611,7 +611,7 @@ class ClientContinuation(NativeResource):
             partial(_on_message_flush, future, on_flush))
         return future
 
-    def is_closed(self):
+    def is_closed(self) -> bool:
         return _awscrt.event_stream_rpc_client_continuation_is_closed(self._binding)
 
     def _on_continuation_closed(self):
@@ -651,7 +651,7 @@ class ClientContinuationHandler(ABC):
             payload: bytes,
             message_type: MessageType,
             flags: int,
-            **kwargs) -> None:
+            **kwargs: object) -> None:
         """Invoked when a message is received on this continuation.
 
         Args:
@@ -670,7 +670,7 @@ class ClientContinuationHandler(ABC):
         pass
 
     @abstractmethod
-    def on_continuation_closed(self, **kwargs) -> None:
+    def on_continuation_closed(self, **kwargs: object) -> None:
         """Invoked when the continuation is closed.
 
         Once the continuation is closed, no more messages may be sent or received.
