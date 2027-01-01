@@ -299,6 +299,31 @@ class Mqtt5to3AdapterTest(NativeResourceTest):
         client = self._create_client(client_options=client_options)
         connection = client.new_connection()
 
+    def _test_reconnect_delay(self, expected_min_ms, expected_max_ms, **reconnect_options):
+        client = mqtt5.Client(mqtt5.ClientOptions(host_name="localhost", port=1883, **reconnect_options))
+        connection = client.new_connection()
+        # The adapter hands these values to the mqtt5 client, which reads them as milliseconds
+        self.assertEqual(expected_min_ms, connection.reconnect_min_timeout_secs)
+        self.assertEqual(expected_max_ms, connection.reconnect_max_timeout_secs)
+
+    def test_reconnect_delay_default(self):
+        self._test_reconnect_delay(5000, 60000)
+
+    def test_reconnect_delay_min_only(self):
+        self._test_reconnect_delay(10000, 60000, min_reconnect_delay_ms=10000)
+
+    def test_reconnect_delay_min_only_above_default_max(self):
+        self._test_reconnect_delay(90000, 90000, min_reconnect_delay_ms=90000)
+
+    def test_reconnect_delay_max_only(self):
+        self._test_reconnect_delay(5000, 30000, max_reconnect_delay_ms=30000)
+
+    def test_reconnect_delay_max_only_below_default_min(self):
+        self._test_reconnect_delay(500, 500, max_reconnect_delay_ms=500)
+
+    def test_reconnect_delay_explicit(self):
+        self._test_reconnect_delay(100, 50000, min_reconnect_delay_ms=100, max_reconnect_delay_ms=50000)
+
     # ==============================================================
     #         CONNECT THROUGH MQTT311 INTERFACE TEST CASES
     # ==============================================================
