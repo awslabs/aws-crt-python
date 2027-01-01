@@ -1754,8 +1754,14 @@ class _Mqtt5to3AdapterOptions:
         self.port = port
         self.client_id = "" if client_id is None else client_id
         self.socket_options = socket_options
-        self.min_reconnect_delay_ms = 5 if min_reconnect_delay_ms is None else min_reconnect_delay_ms
-        self.max_reconnect_delay_ms: int = 60 if max_reconnect_delay_ms is None else max_reconnect_delay_ms
+        # mqtt.Connection defaults to 5 and 60 seconds, these fields are in milliseconds.
+        # If only one of them is set, don't let the default of the other one make min exceed max.
+        if min_reconnect_delay_ms is None:
+            min_reconnect_delay_ms = 5000 if max_reconnect_delay_ms is None else min(5000, max_reconnect_delay_ms)
+        if max_reconnect_delay_ms is None:
+            max_reconnect_delay_ms = max(60000, min_reconnect_delay_ms)
+        self.min_reconnect_delay_ms: int = min_reconnect_delay_ms
+        self.max_reconnect_delay_ms: int = max_reconnect_delay_ms
         self.ping_timeout_ms: int = 3000 if ping_timeout_ms is None else ping_timeout_ms
         self.keep_alive_secs: int = 1200 if keep_alive_secs is None else keep_alive_secs
         self.ack_timeout_secs: int = 0 if ack_timeout_secs is None else ack_timeout_secs
